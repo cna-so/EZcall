@@ -1,0 +1,6 @@
+<resources>
+    <string name="ez_appearance">Apariencia</string>
+    <string name="ez_appearance_system">Sistema</string>
+    <string name="ez_appearance_light">Claro</string>
+    <string name="ez_appearance_dark">Oscuro</string>
+</resources>

@@ -14,6 +14,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.ArrayDeque
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -184,6 +185,37 @@ class CallAudioTest {
         assertTrue(sample(resumed, 0) in -9_599..-1)
         assertEquals(-9_600, sample(resumed, AudioBridge.FRAME_SAMPLES - 1))
         assertArrayEquals(voicedFrame(), uplink.frame(voicedFrame()))
+    }
+
+    @Test fun uplinkBuildsAReserveBeforeStartingAndAfterStarvation() {
+        val uplink = AudioBridge.UplinkPcm()
+        val queue = ArrayDeque<ByteArray>()
+        val first = byteArrayOf(1)
+        val second = byteArrayOf(2)
+        val third = byteArrayOf(3)
+
+        queue.add(first)
+        queue.add(second)
+        assertNull(uplink.poll(queue))
+        queue.add(third)
+        assertArrayEquals(first, uplink.poll(queue))
+        assertArrayEquals(second, uplink.poll(queue))
+        assertArrayEquals(third, uplink.poll(queue))
+        assertNull(uplink.poll(queue))
+        queue.add(first)
+        assertNull(uplink.poll(queue))
+    }
+
+    @Test fun uplinkBoostsQuietVoiceWithHeadroomForPeaks() {
+        fun sample(value: Short) = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(value).array()
+        fun read(pcm: ByteArray) = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN).short.toInt()
+
+        val uplink = AudioBridge.UplinkPcm()
+        assertEquals(4_000, read(uplink.frame(sample(2_000), boost = true)))
+        assertEquals(0, read(uplink.frame(sample(0), boost = true)))
+        assertEquals(-30_000, read(uplink.frame(sample(-20_000), boost = true)))
+        assertEquals(Short.MIN_VALUE.toInt(), read(uplink.frame(sample(Short.MIN_VALUE), boost = true)))
+        assertEquals(2_000, read(uplink.frame(sample(2_000))))
     }
 
     @Test fun audioAndSmsFragmentsAlternateWithoutDelayingCallControl() {

@@ -56,6 +56,9 @@ import app.ezcall.android.PairKey
 import app.ezcall.android.Support
 import app.ezcall.android.AudioWaveformView
 import app.ezcall.android.languageName
+import app.ezcall.android.appearanceName
+import app.ezcall.android.phoneClockContext
+import app.ezcall.android.showEzcallAppearance
 import app.ezcall.android.showEzcallLanguage
 import com.google.android.material.R as MaterialR
 import com.google.android.material.appbar.MaterialToolbar
@@ -1221,6 +1224,14 @@ open class ReceiverActivity : AppCompatActivity() {
                 addView(SettingRow(R.drawable.ic_language, getString(R.string.ez_language), opensPage = true) {
                     showEzcallLanguage(getString(R.string.ez_language))
                 }.apply { updateDetail(languageName()) })
+                val appearanceOptions = R.array.ez_appearance_modes
+                lateinit var appearance: SettingRow
+                appearance = SettingRow(R.drawable.ic_settings, getString(R.string.ez_appearance), opensPage = true) {
+                    showEzcallAppearance(R.string.ez_appearance, appearanceOptions) {
+                        appearance.updateDetail(appearanceName(appearanceOptions))
+                    }
+                }.apply { updateDetail(appearanceName(appearanceOptions)) }
+                addView(appearance)
                 addView(SettingRow(R.drawable.ic_support, getString(R.string.ez_support_title), opensPage = true,
                     click = ::openSupport).apply { updateDetail(getString(R.string.ez_support_optional)) })
             }, fullWidth(top = 6))
@@ -1951,7 +1962,7 @@ open class ReceiverActivity : AppCompatActivity() {
 
     private fun date(value: Long): String = when {
         value <= 0 -> ""
-        DateUtils.isToday(value) -> android.text.format.DateFormat.getTimeFormat(this).format(Date(value))
+        DateUtils.isToday(value) -> android.text.format.DateFormat.getTimeFormat(phoneClockContext()).format(Date(value))
         else -> DateUtils.formatDateTime(this, value, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
     }
 

@@ -1,0 +1,6 @@
+<resources>
+    <string name="ez_appearance">ظاهر</string>
+    <string name="ez_appearance_system">مطابق گوشی</string>
+    <string name="ez_appearance_light">روشن</string>
+    <string name="ez_appearance_dark">تیره</string>
+</resources>

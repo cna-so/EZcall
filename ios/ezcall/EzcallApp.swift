@@ -23,6 +23,7 @@ struct EzcallApp: App {
     @State private var messagePath: [MessageDestination] = []
     @AppStorage("setupComplete") private var setupComplete = false
     @AppStorage(EzcallLanguage.preference) private var language = EzcallLanguage.en
+    @AppStorage(EzcallAppearance.preference) private var appearance = EzcallAppearance.system
     @Environment(\.scenePhase) private var scenePhase
 
     private struct PendingRedial: Equatable {
@@ -77,6 +78,7 @@ struct EzcallApp: App {
                 }
                 .environment(\.locale, language.locale)
                 .environment(\.layoutDirection, language.direction)
+                .preferredColorScheme(appearance.colorScheme)
         }
         .backgroundTask(.appRefresh(Self.refreshID)) {
             await relay.refreshInBackground()
@@ -164,18 +166,19 @@ struct EzcallApp: App {
                 Button("OK", role: .cancel) {}
             }
         } else if !relay.isPaired {
-            NavigationStack { PairView(relay: relay).toolbar { languageMenu } }
+            NavigationStack { PairView(relay: relay).toolbar { settingsMenu } }
         } else {
-            NavigationStack { SetupPermissionsView(relay: relay) { setupComplete = true }.toolbar { languageMenu } }
+            NavigationStack { SetupPermissionsView(relay: relay) { setupComplete = true }.toolbar { settingsMenu } }
         }
     }
 
-    @ToolbarContentBuilder private var languageMenu: some ToolbarContent {
+    @ToolbarContentBuilder private var settingsMenu: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 EzcallLanguagePicker()
+                EzcallAppearancePicker()
             } label: {
-                Label("Language", systemImage: "globe")
+                Label("Settings", systemImage: "gearshape")
             }
         }
         ToolbarItem(placement: .topBarLeading) {
@@ -1422,6 +1425,7 @@ private struct RelaySettings: View {
 
             Section {
                 EzcallLanguagePicker()
+                EzcallAppearancePicker()
                 AppReviewLink()
             }
 

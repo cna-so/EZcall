@@ -1089,6 +1089,11 @@ class MainActivity : AppCompatActivity() {
             showEzcallLanguage(getString(R.string.ez_language))
         }
         content.addView(surfaceCard(language.view), space(top = 8))
+        val appearanceOptions = R.array.ez_appearance_modes
+        content.addView(surfaceCard(settingsRow(R.drawable.ic_settings, getString(R.string.ez_appearance),
+            appearanceName(appearanceOptions)) {
+            showEzcallAppearance(R.string.ez_appearance, appearanceOptions, ::renderPage)
+        }.view), space(top = 8))
         content.addView(surfaceCard(settingsRow(R.drawable.ic_devices,
             getString(if (step == null) R.string.s_guide else R.string.s_ui_resume_guide),
             getString(R.string.s_reopen_guide), action = ::openGuide).view), space(top = 8))
@@ -1552,7 +1557,10 @@ class MainActivity : AppCompatActivity() {
                 "nextCallMode=${if (CallAudio.Setup.useNormalCallMode(context)) "in-call" else "prefer-redirect"} " +
                 "status=${RelayState.audio} relay=${RelayState.current.running} connected=${RelayState.current.connected}")
             appendLine("Last real-call check: " + (uplink?.let {
-                "${it.result} in ${if (it.redirect) "redirect" else "in-call"} mode at ${java.util.Date(it.at)}"
+                val date = android.text.format.DateUtils.formatDateTime(phoneClockContext(), it.at,
+                    android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_YEAR or
+                        android.text.format.DateUtils.FORMAT_SHOW_TIME)
+                "${it.result} in ${if (it.redirect) "redirect" else "in-call"} mode at $date"
             } ?: "none on this Android build"))
             appendLine("Guided real-call tests: " + RealCallAudioTest.Mode.entries.joinToString(", ") { mode ->
                 "${mode.name}=${UplinkHealth.heard(context, mode)?.name ?: "untested"}"

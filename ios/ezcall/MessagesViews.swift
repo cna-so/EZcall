@@ -297,7 +297,7 @@ struct ConversationView: View {
     }
 
     private func separator(_ date: Date, first: Bool) -> some View {
-        let time = date.formatted(.dateTime.hour().minute().locale(EzcallLanguage.current.locale))
+        let time = RelayDates.time(date)
         return VStack(spacing: 2) {
             if first { Text("Text Message · SMS") }
             Text("\(Text(RelayDates.day(date)).fontWeight(.semibold)) \(time)")

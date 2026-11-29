@@ -4,6 +4,7 @@ import android.graphics.drawable.GradientDrawable
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.InputType
+import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.view.Gravity
 import android.view.View
@@ -21,6 +22,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import app.ezcall.android.PairKey
 import app.ezcall.android.Wire
+import app.ezcall.android.phoneClockContext
 import com.google.android.material.R as M
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
@@ -46,6 +48,7 @@ internal class ConversationActivity : AppCompatActivity() {
     private lateinit var empty: LinearLayout
     private var lastRows: List<Pair<ReceivedSms, String?>>? = null
     private var lastContacts: List<ReceivedContact>? = null
+    private var lastClock24Hour: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -282,7 +285,10 @@ internal class ConversationActivity : AppCompatActivity() {
         empty.findViewById<TextView>(android.R.id.summary).setText(
             if (target == null) R.string.r_compose_empty_detail else R.string.r_conversation_empty_detail)
         empty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
-        if (lastRows == rows) return
+        val clockContext = phoneClockContext()
+        val use24HourClock = DateFormat.is24HourFormat(clockContext)
+        if (lastRows == rows && lastClock24Hour == use24HourClock) return
+        lastClock24Hour = use24HourClock
         val atBottom = lastRows == null || !scroll.canScrollVertically(1)
         lastRows = rows
         bubbles.removeAllViews()
@@ -294,7 +300,7 @@ internal class ConversationActivity : AppCompatActivity() {
                     setTextAppearance(R.style.TextAppearance_ezcall_LabelMedium)
                     setTextColor(tone(M.attr.colorOnSurfaceVariant))
                     gravity = Gravity.CENTER
-                    text = DateUtils.formatDateTime(this@ConversationActivity, sms.date,
+                    text = DateUtils.formatDateTime(clockContext, sms.date,
                         DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH)
                     setPadding(0, dp(8), 0, dp(8))
                 }, LinearLayout.LayoutParams(-1, -2))

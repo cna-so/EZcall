@@ -6,13 +6,15 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.Queue
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 // Loopback protocol between the relay and the call audio component that runs as the shell user.
 // Both sides prove the shared token before any audio flows. Messages are type, 16-bit length, payload.
 internal object AudioBridge {
-    const val VERSION = 24
+    const val VERSION = 25
     const val SAMPLE_RATE = Opus.SAMPLE_RATE
     const val FRAME_SAMPLES = Opus.FRAME_SAMPLES
     const val FRAME_BYTES = Opus.FRAME_BYTES
@@ -108,8 +110,16 @@ internal object AudioBridge {
         private val fade = SAMPLE_RATE / 250
         private var lastSample = 0
         private var fadeIn = fade
+        private var buffering = true
+        private var gain = 2f
 
-        fun frame(pcm: ByteArray?): ByteArray {
+        fun poll(queue: Queue<ByteArray>): ByteArray? {
+            // Keep two frames in reserve so an uneven arrival does not immediately become silence.
+            if (buffering && queue.size < 3) return null
+            return queue.poll().also { buffering = it == null }
+        }
+
+        fun frame(pcm: ByteArray?, boost: Boolean = false): ByteArray {
             if (pcm == null) {
                 // Keep the track fed and taper the last microphone sample into silence.
                 gap.fill(0)
@@ -122,6 +132,14 @@ internal object AudioBridge {
                 return gap
             }
             val samples = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            if (boost) {
+                var peak = 1
+                for (i in 0 until samples.limit()) peak = maxOf(peak, abs(samples[i].toInt()))
+                // shortcut: cap gain at +6 dB, calibrate further only with real-call measurements.
+                val peakLimitedGain = maxOf(1f, 30_000f / peak)
+                gain = minOf(2f, peakLimitedGain, gain + 0.2f)
+                for (i in 0 until samples.limit()) samples.put(i, (samples[i] * gain).toInt().toShort())
+            }
             for (i in 0 until minOf(samples.limit(), fade - fadeIn)) {
                 fadeIn++
                 samples.put(i, (samples[i] * fadeIn / fade).toShort())

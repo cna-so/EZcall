@@ -11,6 +11,8 @@ struct InCallView: View {
     @State private var keypad = false
     @State private var outputError: String?
     @State private var heardTestAudio = false
+    @AppStorage(EzcallAppearance.preference) private var appearance = EzcallAppearance.system
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         GeometryReader { geometry in
@@ -31,7 +33,7 @@ struct InCallView: View {
                             }
                         }
                         .font(.headline)
-                        .foregroundStyle(.white.opacity(0.78))
+                        .foregroundStyle(.secondary)
                         Text(relay.name(for: call.address))
                             .font(.largeTitle.weight(.semibold))
                             .accessibilityAddTraits(.isHeader)
@@ -85,14 +87,15 @@ struct InCallView: View {
             }
         }
         .background {
-            RadialGradient(colors: [Color(red: 0.12, green: 0.29, blue: 0.45),
-                                    Color(red: 0.07, green: 0.12, blue: 0.21),
-                                    Color(red: 0.05, green: 0.07, blue: 0.13)],
-                           center: .topLeading, startRadius: 12, endRadius: 820)
+            let colors: [Color] = colorScheme == .dark
+                ? [Color(red: 0.12, green: 0.29, blue: 0.45),
+                   Color(red: 0.07, green: 0.12, blue: 0.21),
+                   Color(red: 0.05, green: 0.07, blue: 0.13)]
+                : [.blue.opacity(0.18), Color(uiColor: .secondarySystemBackground), Color(uiColor: .systemBackground)]
+            RadialGradient(colors: colors, center: .topLeading, startRadius: 12, endRadius: 820)
                 .ignoresSafeArea()
         }
-        .foregroundStyle(.white)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(appearance.colorScheme)
         .confirmationDialog("Call options", isPresented: $more) {
             Button("Minimize call", action: minimize)
             Button("Cancel", role: .cancel) {}
@@ -139,7 +142,8 @@ struct InCallView: View {
                 if #available(iOS 26, *) {
                     symbol.glassEffect(.regular.tint(color).interactive(enabled), in: Circle())
                 } else {
-                    symbol.background(color ?? .white.opacity(0.16), in: Circle())
+                    symbol.foregroundStyle(tint == nil ? Color.primary : .white)
+                        .background(color ?? .primary.opacity(0.16), in: Circle())
                 }
                 Text(title).font(.callout.weight(.medium))
             }

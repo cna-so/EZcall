@@ -37,6 +37,32 @@ func ezText(_ key: String, _ arguments: CVarArg...) -> String {
     return arguments.isEmpty ? format : String(format: format, locale: language.locale, arguments: arguments)
 }
 
+enum EzcallAppearance: String, CaseIterable {
+    case system = "System", light = "Light", dark = "Dark"
+
+    static let preference = "ezcall.appearance"
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
+struct EzcallAppearancePicker: View {
+    @AppStorage(EzcallAppearance.preference) private var appearance = EzcallAppearance.system
+
+    var body: some View {
+        Picker("Appearance", selection: $appearance) {
+            ForEach(EzcallAppearance.allCases, id: \.self) { choice in
+                Text(LocalizedStringKey(choice.rawValue)).tag(choice)
+            }
+        }
+    }
+}
+
 struct EzcallLanguagePicker: View {
     @AppStorage(EzcallLanguage.preference) private var language = EzcallLanguage.en
 

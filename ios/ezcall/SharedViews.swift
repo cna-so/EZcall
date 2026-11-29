@@ -3,10 +3,20 @@ import UIKit
 
 /// Date labels in the style of Phone and Messages.
 enum RelayDates {
+    private static let clock: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.timeStyle = .short
+        return formatter
+    }()
+
+    static func time(_ date: Date) -> String { clock.string(from: date) }
+
     /// Recents and conversation rows: 10:42, Yesterday, Tuesday, 11/20/26.
     static func list(_ date: Date, now: Date = .now) -> String {
         let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return date.formatted(.dateTime.hour().minute().locale(EzcallLanguage.current.locale)) }
+        if calendar.isDateInToday(date) { return time(date) }
         if calendar.isDateInYesterday(date) { return ezText("Yesterday") }
         if withinWeek(date, now: now) { return date.formatted(.dateTime.weekday(.wide).locale(EzcallLanguage.current.locale)) }
         return date.formatted(Date.FormatStyle(date: .numeric, time: .omitted).locale(EzcallLanguage.current.locale))

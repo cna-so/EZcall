@@ -1,0 +1,11 @@
+<resources>
+    <string name="ez_appearance">Appearance</string>
+    <string name="ez_appearance_system">System</string>
+    <string name="ez_appearance_light">Light</string>
+    <string name="ez_appearance_dark">Dark</string>
+    <string-array name="ez_appearance_modes">
+        <item>@string/ez_appearance_system</item>
+        <item>@string/ez_appearance_light</item>
+        <item>@string/ez_appearance_dark</item>
+    </string-array>
+</resources>

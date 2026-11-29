@@ -22,6 +22,7 @@ private val languages = linkedMapOf(
 class EzcallApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        applyEzcallAppearance()
         if (Build.VERSION.SDK_INT >= 33) {
             val manager = getSystemService(LocaleManager::class.java)
             if (manager.applicationLocales.isEmpty) manager.applicationLocales = LocaleList.forLanguageTags("en")
@@ -37,6 +38,13 @@ internal fun Context.ezcallContext(): Context {
         else LocaleManagerCompat.getApplicationLocales(this)
     val locale = locales[0] ?: Locale.ENGLISH
     return createConfigurationContext(Configuration(resources.configuration).apply { setLocale(locale) })
+}
+
+internal fun Context.phoneClockContext(): Context {
+    val systemLocale = LocaleManagerCompat.getSystemLocales(this)[0] ?: return this
+    val current = resources.configuration
+    if (current.locales[0] == systemLocale) return this
+    return createConfigurationContext(Configuration(current).apply { setLocale(systemLocale) })
 }
 
 internal fun AppCompatActivity.languageName() =
