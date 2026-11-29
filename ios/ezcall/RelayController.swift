@@ -236,6 +236,10 @@ final class RelayController: NSObject, ObservableObject {
     private var audioStreamID = UUID()
     private var callAudio: CallAudio?
     private var audioCallID: UUID?
+    private static let callAudioReportKey = "ezcall.lastCallAudioReport"
+    private var audioReportCallID: UUID?
+    private var audioReport: CallAudioReport?
+    @Published private(set) var lastCallAudioReport = UserDefaults.standard.string(forKey: RelayController.callAudioReportKey)
     @Published private(set) var muted = false
     private var canResumeCall = false
     private var supportsAudioRedirect = false
@@ -655,6 +659,7 @@ final class RelayController: NSObject, ObservableObject {
     func callMuted(_ muted: Bool) {
         self.muted = muted
         callAudio?.muted = muted
+        audioReport?.add("Microphone muted=\(muted)")
         if muted { pendingAudioWrites.removeAll(keepingCapacity: true) }
     }
 
@@ -664,9 +669,11 @@ final class RelayController: NSObject, ObservableObject {
             do {
                 try callAudio.start()
                 callAudioActive = true
+                audioReport?.add("CallKit audio active; microphone=\(callAudio.uplink)")
                 if callAudio.uplink { notifyPhoneAudio(ready: true) }
             } catch {
                 callAudioActive = false
+                audioReport?.add("CallKit audio engine failed to start")
                 notifyPhoneAudio(ready: false)
                 logger.error("Call audio engine failed: \(error.localizedDescription, privacy: .public)")
                 feedback = "Couldn’t start call audio on this iPhone. Use your Android for audio."
@@ -674,6 +681,8 @@ final class RelayController: NSObject, ObservableObject {
         } else {
             callAudio.stop()
             callAudioActive = false
+            audioReport?.bluetoothWritable()
+            audioReport?.add("CallKit audio paused")
             pendingAudioWrites.removeAll(keepingCapacity: true)
             notifyPhoneAudio(ready: false)
         }
@@ -928,6 +937,10 @@ final class RelayController: NSObject, ObservableObject {
         if let recoveryDeadline { return ContinuousClock.now < recoveryDeadline }
         recoveryDeadline = ContinuousClock.now.advanced(by: .seconds(18))
         callReconnecting = true
+        if audioCallID == id {
+            audioReport?.bluetoothWritable()
+            audioReport?.add("Bluetooth disconnected; recovering the call")
+        }
         callAudio?.stop()
         callAudioActive = false
         calls.setReconnecting(id, name: name(for: address), reconnecting: true)
@@ -1373,20 +1386,52 @@ final class RelayController: NSObject, ObservableObject {
         let payloadLimit = min(AudioSeal.maxPayload, maxWrite - AudioSeal.overhead)
         let uplink = start.uplink && audioChannel != nil && payloadLimit > 0 &&
             AVAudioApplication.shared.recordPermission == .granted
+        if activeCall?.simulated == true {
+            audioReportCallID = nil
+            audioReport = nil
+        } else {
+            if audioReportCallID != id {
+                let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+                let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
+                audioReportCallID = id
+                audioReport = CallAudioReport(device: "\(UIDevice.current.model), iOS \(UIDevice.current.systemVersion), app \(version) (\(build))")
+            }
+            audioReport?.add("Audio setup: uplink=\(uplink) payload=\(payloadLimit) bytes pairedPackets=\(start.audio_pairs == true)")
+        }
         do {
+            let microphoneEvent: (@Sendable (String, ContinuousClock.Instant) -> Void)?
+            if audioReport != nil {
+                microphoneEvent = { [weak self] detail, at in
+                    DispatchQueue.main.async {
+                        guard let self, self.audioStreamID == streamID else { return }
+                        self.audioReport?.add(detail, at: at)
+                    }
+                }
+            } else {
+                microphoneEvent = nil
+            }
             let audio = try CallAudio(key: key, uplink: uplink, payloadLimit: payloadLimit,
                                       pairFrames: start.audio_pairs == true, senderDtmf: start.dtmf == true,
                                       routeChanged: { [weak self] in
                 DispatchQueue.main.async {
                     guard let self, self.audioStreamID == streamID, self.calls.audioActive else { return }
+                    self.audioReport?.add("AVAudioEngine route changed")
                     self.callAudioSession(false)
                     self.callAudioSession(true)
                 }
-            }) { [weak self] packet in
+            }, microphoneEvent: microphoneEvent) { [weak self] packet in
                 let deadline = ContinuousClock.now.advanced(by: .milliseconds(160))
                 DispatchQueue.main.async {
-                    guard let self, self.audioStreamID == streamID, ContinuousClock.now < deadline else { return }
-                    if self.pendingAudioWrites.count == 6 { self.pendingAudioWrites.removeFirst() }
+                    guard let self, self.audioStreamID == streamID else { return }
+                    self.audioReport?.encoded += 1
+                    guard ContinuousClock.now < deadline else {
+                        self.audioReport?.expired += 1
+                        return
+                    }
+                    if self.pendingAudioWrites.count == 6 {
+                        self.pendingAudioWrites.removeFirst()
+                        self.audioReport?.overflow += 1
+                    }
                     self.pendingAudioWrites.append((packet, deadline))
                     self.flushAudioWrite()
                 }
@@ -1400,13 +1445,14 @@ final class RelayController: NSObject, ObservableObject {
                 feedback = "Android couldn’t use the iPhone microphone for this call. Speak into Android."
             }
         } catch {
+            audioReport?.add("Could not create the call audio engine")
             logger.error("Call audio couldn't start")
             feedback = "Couldn’t start call audio on this iPhone."
         }
     }
 
     private func stopAudio() {
-        let wasStreaming = audioCallID != nil
+        let stoppedCall = audioCallID
         callAudio?.stop()
         callAudio = nil
         audioCallID = nil
@@ -1416,7 +1462,13 @@ final class RelayController: NSObject, ObservableObject {
         audioWriteTimer?.cancel()
         audioWriteTimer = nil
         nextAudioWriteAt = .now
-        if wasStreaming {
+        if let stoppedCall {
+            if audioReportCallID == stoppedCall, audioReport != nil {
+                audioReport?.bluetoothWritable()
+                audioReport?.add("Receiver closed the audio stream")
+                lastCallAudioReport = audioReport?.text
+                UserDefaults.standard.set(lastCallAudioReport, forKey: Self.callAudioReportKey)
+            }
             armSyncDeadline()
             if needsSync, UIApplication.shared.applicationState == .active { checkForUpdates() }
         }
@@ -1431,11 +1483,25 @@ final class RelayController: NSObject, ObservableObject {
         }
         let now = ContinuousClock.now
         let maxBytes = peripheral.maximumWriteValueLength(for: .withoutResponse)
-        pendingAudioWrites.removeAll { $0.expires <= now || $0.packet.count > maxBytes }
-        guard !pendingAudioWrites.isEmpty, peripheral.canSendWriteWithoutResponse else { return }
+        var expired = 0
+        var oversized = 0
+        pendingAudioWrites.removeAll { entry in
+            if entry.expires <= now { expired += 1; return true }
+            if entry.packet.count > maxBytes { oversized += 1; return true }
+            return false
+        }
+        if expired > 0 { audioReport?.expired += expired }
+        if oversized > 0 { audioReport?.oversized += oversized }
+        guard !pendingAudioWrites.isEmpty else { return }
+        guard peripheral.canSendWriteWithoutResponse else {
+            audioReport?.bluetoothBlocked(at: now)
+            return
+        }
+        audioReport?.bluetoothWritable(at: now)
         // A microphone tap may deliver several 20 ms frames at once. Space them out before the sender's audio queue.
         if now >= nextAudioWriteAt {
             peripheral.writeValue(pendingAudioWrites.removeFirst().packet, for: audioChannel, type: .withoutResponse)
+            audioReport?.submitted += 1
             nextAudioWriteAt = max(nextAudioWriteAt + .milliseconds(20), now + .milliseconds(10))
         }
         if !pendingAudioWrites.isEmpty, audioWriteTimer == nil {
@@ -1865,6 +1931,7 @@ extension RelayController: @preconcurrency CBCentralManagerDelegate, @preconcurr
 
     func peripheralIsReady(toSendWriteWithoutResponse candidate: CBPeripheral) {
         guard candidate === peripheral else { return }
+        audioReport?.bluetoothWritable()
         flushAudioWrite()
     }
 

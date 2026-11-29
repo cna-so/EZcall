@@ -1,3 +1,5 @@
+import Foundation
+
 @main
 struct AudioJitterCheck {
     static let frame = CallAudio.frameLength
@@ -54,6 +56,22 @@ struct AudioJitterCheck {
         precondition(burst.trims == 1 && trimmed[0] > 0.49 && trimmed.last == -0.5)
         _ = pull(&burst)
         precondition(burst.underruns == 1)
+
+        let start = ContinuousClock.now
+        var report = CallAudioReport(device: "test iPhone", timestamp: Date(timeIntervalSince1970: 0), started: start)
+        report.bluetoothBlocked(at: start)
+        report.bluetoothBlocked(at: start.advanced(by: .milliseconds(30)))
+        report.bluetoothWritable(at: start.advanced(by: .milliseconds(620)))
+        report.bluetoothWritable(at: start.advanced(by: .milliseconds(900)))
+        report.add("Microphone tap started", at: start.advanced(by: .milliseconds(10)))
+        report.encoded = 4
+        report.submitted = 3
+        report.expired = 1
+        precondition(report.text.contains("Audio offer at 1970-01-01T00:00:00Z"))
+        precondition(report.text.contains("+10 ms  Microphone tap started"))
+        precondition(report.text.contains("+620 ms  Bluetooth write paused for 620ms"))
+        precondition(report.text.components(separatedBy: "Bluetooth write paused").count == 2)
+        precondition(report.text.contains("encoded=4 submitted=3 expired=1"))
 
         print("Audio jitter checks passed")
     }

@@ -1,4 +1,5 @@
 import AVFoundation
+import Foundation
 import os
 
 enum CallAudioError: Error {
@@ -28,11 +29,13 @@ final class CallAudio: @unchecked Sendable {
     private let mute = OSAllocatedUnfairLock(initialState: false)
     private let source: AVAudioSourceNode
     private let routeChanged: @Sendable () -> Void
+    private let microphoneEvent: (@Sendable (String, ContinuousClock.Instant) -> Void)?
     private let send: @Sendable (Data) -> Void
     private var receiver: AudioSeal
     // Used only on the microphone tap thread.
     private var sender: AudioSeal
     private var resampler: AVAudioConverter?
+    private var lastMicrophoneTap: ContinuousClock.Instant?
     private var pending = [Float]()
     private var attached = false
     private var running = false
@@ -47,6 +50,7 @@ final class CallAudio: @unchecked Sendable {
     }
 
     init(key: Data, uplink: Bool, payloadLimit: Int, pairFrames: Bool, senderDtmf: Bool, routeChanged: @escaping @Sendable () -> Void,
+         microphoneEvent: (@Sendable (String, ContinuousClock.Instant) -> Void)? = nil,
          send: @escaping @Sendable (Data) -> Void) throws {
         guard let pcm = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Self.sampleRate,
                                       channels: 1, interleaved: false) else { throw CallAudioError.format }
@@ -77,6 +81,7 @@ final class CallAudio: @unchecked Sendable {
         self.senderDtmf = senderDtmf
         self.playback = playback
         self.routeChanged = routeChanged
+        self.microphoneEvent = microphoneEvent
         self.send = send
         receiver = try AudioSeal(key: key)
         sender = try AudioSeal(key: key)
@@ -142,6 +147,7 @@ final class CallAudio: @unchecked Sendable {
         observer = nil
         if uplink { engine.inputNode.removeTap(onBus: 0) }
         engine.stop()
+        lastMicrophoneTap = nil
         let (underruns, trims) = playback.withLockUnchecked { buffer in
             let stats = (buffer.underruns, buffer.trims)
             buffer = Jitter()
@@ -184,6 +190,19 @@ final class CallAudio: @unchecked Sendable {
     }
 
     private func capture(_ buffer: AVAudioPCMBuffer) {
+        if let microphoneEvent {
+            let now = ContinuousClock.now
+            if let lastMicrophoneTap {
+                let samples = Double(buffer.frameLength) / buffer.format.sampleRate
+                let gap = lastMicrophoneTap.duration(to: now) - .seconds(samples)
+                if gap >= .milliseconds(60) {
+                    microphoneEvent("Microphone tap late by \(CallAudioReport.milliseconds(gap))ms", now)
+                }
+            } else {
+                microphoneEvent("Microphone tap started", now)
+            }
+            lastMicrophoneTap = now
+        }
         guard !muted else {
             pending.removeAll(keepingCapacity: true)
             return
@@ -275,6 +294,52 @@ final class CallAudio: @unchecked Sendable {
             return input
         }
         return status != .error && error == nil
+    }
+}
+
+struct CallAudioReport {
+    private let device: String
+    private let timestamp: Date
+    private let started: ContinuousClock.Instant
+    private var events: [String] = []
+    private var bluetoothBlockedAt: ContinuousClock.Instant?
+    var encoded = 0
+    var submitted = 0
+    var expired = 0
+    var overflow = 0
+    var oversized = 0
+
+    init(device: String, timestamp: Date = .now, started: ContinuousClock.Instant = .now) {
+        self.device = device
+        self.timestamp = timestamp
+        self.started = started
+    }
+
+    mutating func add(_ detail: String, at time: ContinuousClock.Instant = .now) {
+        if events.count == 120 { events.removeFirst() }
+        events.append("+\(Self.milliseconds(started.duration(to: time))) ms  \(detail)")
+    }
+
+    mutating func bluetoothBlocked(at time: ContinuousClock.Instant) {
+        if bluetoothBlockedAt == nil { bluetoothBlockedAt = time }
+    }
+
+    mutating func bluetoothWritable(at time: ContinuousClock.Instant = .now) {
+        guard let blockedAt = bluetoothBlockedAt else { return }
+        bluetoothBlockedAt = nil
+        let gap = Self.milliseconds(blockedAt.duration(to: time))
+        if gap >= 60 { add("Bluetooth write paused for \(gap)ms", at: time) }
+    }
+
+    var text: String {
+        (["ezcall iPhone Receiver real-call audio report", device, "Audio offer at \(timestamp.ISO8601Format())"] + events +
+         ["Microphone packets: encoded=\(encoded) submitted=\(submitted) expired=\(expired) overflow=\(overflow) oversized=\(oversized)"])
+            .joined(separator: "\n")
+    }
+
+    static func milliseconds(_ duration: Duration) -> Int {
+        let (seconds, attoseconds) = duration.components
+        return Int(seconds * 1_000 + attoseconds / 1_000_000_000_000_000)
     }
 }
 

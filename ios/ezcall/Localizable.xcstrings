@@ -9472,6 +9472,16 @@
         }
       }
     },
+    "Share Last Call Audio Report": {
+      "localizations": {
+        "ar": { "stringUnit": { "state": "translated", "value": "مشاركة تقرير صوت آخر مكالمة" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Compartir informe de audio de la última llamada" } },
+        "fa": { "stringUnit": { "state": "translated", "value": "ارسال گزارش صدای آخرین تماس" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Partager le rapport audio du dernier appel" } },
+        "it": { "stringUnit": { "state": "translated", "value": "Condividi il rapporto audio dell’ultima chiamata" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "Son aramanın ses raporunu paylaş" } }
+      }
+    },
     "Shows contact details": {
       "extractionState": "manual",
       "localizations": {

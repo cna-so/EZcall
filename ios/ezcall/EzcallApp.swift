@@ -1426,6 +1426,11 @@ private struct RelaySettings: View {
             Section {
                 EzcallLanguagePicker()
                 EzcallAppearancePicker()
+                if let report = relay.lastCallAudioReport {
+                    ShareLink(item: report) {
+                        Label("Share Last Call Audio Report", systemImage: "square.and.arrow.up")
+                    }
+                }
                 AppReviewLink()
             }
 
