@@ -2099,6 +2099,7 @@ private struct RelaySettings: View {
                 } label: {
                     androidStatus
                 }
+                .accessibilityIdentifier("settings.android")
                 if relay.isPaired {
                     NavigationLink {
                         PhoneToolsView(relay: relay)
