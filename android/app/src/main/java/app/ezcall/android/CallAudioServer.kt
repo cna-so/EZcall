@@ -711,9 +711,7 @@ class CallAudioServer private constructor(private val token: ByteArray) {
                     val format = AudioFormat.Builder().setSampleRate(AudioBridge.SAMPLE_RATE)
                         .setChannelMask(channels).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()
                     // PCM with the default media usage selects INCALL_MUSIC when Telephony TX is preferred.
-                    val sink = AudioTrack.Builder().setAudioFormat(format).apply {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setContext(AudioProcessContext.context)
-                    }.build()
+                    val sink = AudioTrack.Builder().setAudioFormat(format).build()
                     candidate = sink
                     check(sink.setPreferredDevice(tx)) { "Android refused the preferred Telephony TX device" }
                     primeUplink(sink)
