@@ -50,5 +50,5 @@
     <string name="s_reconnect_receiver">Riconnetti a %1$s</string>
     <string name="s_guide_choose_access">Scegli cosa condividere.</string>
     <string name="s_guide_skip_audio">Salta audio delle chiamate</string>
-    <string name="s_audio_unsupported_short">L’audio bidirezionale richiede Android 13+.</string>
+    <string name="s_audio_unsupported_short">L’audio bidirezionale richiede Android 11 o versioni successive.</string>
 </resources>

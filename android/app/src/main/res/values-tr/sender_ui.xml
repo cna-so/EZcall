@@ -50,5 +50,5 @@
     <string name="s_reconnect_receiver">%1$s cihazına yeniden bağlan</string>
     <string name="s_guide_choose_access">Neleri paylaşacağınızı seçin.</string>
     <string name="s_guide_skip_audio">Arama sesini atla</string>
-    <string name="s_audio_unsupported_short">Çift yönlü ses için Android 13+ gerekir.</string>
+    <string name="s_audio_unsupported_short">Çift yönlü ses için Android 11 veya üzeri gerekir.</string>
 </resources>

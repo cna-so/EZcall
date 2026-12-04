@@ -15,11 +15,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.ezcall.android"
+        applicationId = "app.ezcall.android.legacytest"
         minSdk = 26
         targetSdk = 36
-        versionCode = 58
-        versionName = "0.1.56"
+        versionCode = 1
+        versionName = "0.1.0-test.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

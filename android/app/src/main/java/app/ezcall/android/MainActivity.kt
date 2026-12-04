@@ -66,7 +66,6 @@ import rikka.shizuku.Shizuku
 
 @SuppressLint("MissingPermission")
 class MainActivity : AppCompatActivity() {
-    private lateinit var appUpdates: UpdatePrompt
     private lateinit var support: Support
     private lateinit var screen: LinearLayout
     private lateinit var toolbar: MaterialToolbar
@@ -174,8 +173,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        appUpdates = UpdatePrompt(this, UpdateRole.SENDER)
-        savedInstanceState?.getBundle("pendingUpdate")?.let { appUpdates.restorePending(it) }
         Shizuku.addRequestPermissionResultListener(shizukuPermission)
         support = Support(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -506,7 +503,6 @@ class MainActivity : AppCompatActivity() {
         connectionIssue?.let { outState.putInt("connectionIssue", it) }
         outState.putBoolean("addingReceiver", addingReceiver)
         outState.putInt("scrollY", scroll.scrollY)
-        appUpdates.savePending()?.let { outState.putBundle("pendingUpdate", it) }
         outState.putBoolean("showTestRun", showTestRun)
         outState.putInt("page", page.ordinal)
         detail?.let { outState.putString("detail", it.name) }
@@ -1270,7 +1266,7 @@ class MainActivity : AppCompatActivity() {
             Step.CALL_TEST -> R.string.s_real_audio_title
         }
         val help = when {
-            step.needsPstnAudio && !supportsPstnCallAudio() -> getString(R.string.s_audio_requires_android_13)
+            step.needsPstnAudio && !supportsPstnCallAudio() -> getString(R.string.s_audio_requires_compatible_android)
             step == Step.CALL_TEST -> realAudioTestInstructions()
             else -> getString(step.help)
         }
@@ -1426,7 +1422,7 @@ class MainActivity : AppCompatActivity() {
                     dialog.dismiss()
                     openRealAudioTest()
                 }
-            } else statusRow(R.drawable.ic_call, realCall, getString(R.string.s_audio_requires_android_13))
+            } else statusRow(R.drawable.ic_call, realCall, getString(R.string.s_audio_requires_compatible_android))
             addView(realTest.view, space())
         }
     }
@@ -1454,7 +1450,7 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.s_reopen_guide), action = ::openGuide)
         val audio = settingsRow(R.drawable.ic_headset, getString(R.string.s_call_audio),
             getString(R.string.s_ui_settings_audio)) { showDetail(Detail.SETTINGS_AUDIO) }
-        content.addView(settingsGroup(language, appearance, guide, audio, appUpdateRow()), space(top = 8))
+        content.addView(settingsGroup(language, appearance, guide, audio), space(top = 8))
         content.addView(groupLabel(R.string.s_relay), space(top = 18))
         val notifications = settingsRow(R.drawable.ic_notifications, getString(R.string.s_relay_notifications), "") {
             showDetail(Detail.NOTIFICATIONS)
@@ -1475,8 +1471,6 @@ class MainActivity : AppCompatActivity() {
         renderSettingsStatus()
     }
 
-    private fun appUpdateRow() = settingsRow(R.drawable.ic_sender_update, getString(R.string.ez_update_check),
-        getString(R.string.ez_update_detail)) { appUpdates.check() }
 
     private fun renderPermissionPage(icon: Int, title: Int, description: Int, action: () -> Unit) {
         focusedHeading(getString(title), getString(description), top = 12)
@@ -1661,7 +1655,7 @@ class MainActivity : AppCompatActivity() {
                 panel.addView(textButton(getString(R.string.s_ui_ready_methods), ::openAudioSetup)
                     .apply { isEnabled = !display.busy }, space(top = 8))
             }
-            if (supportsPstn) addAudioMode(panel, display)
+            if (supportsCallAudioRedirect()) addAudioMode(panel, display)
             if (display.hasTestReport) panel.addView(textButton(getString(R.string.s_test_report), ::openReport), space(top = 8))
             addAudioReport(panel, display)
             return
@@ -1760,9 +1754,11 @@ class MainActivity : AppCompatActivity() {
         val panel = guideTestPanel ?: return
         val test = RelayState.realAudioTest
         val trial = test.trial
-        val redirect = UplinkHealth.heard(this, RealCallAudioTest.Mode.REDIRECT)
+        val supportsRedirect = supportsCallAudioRedirect()
+        val redirect = if (supportsRedirect) UplinkHealth.heard(this, RealCallAudioTest.Mode.REDIRECT) else null
         val normal = UplinkHealth.heard(this, RealCallAudioTest.Mode.NORMAL)
-        val recommended = RealCallAudioTest.recommendation(redirect, normal)
+        val recommended = RealCallAudioTest.recommendation(
+            if (supportsRedirect) redirect else RealCallAudioTest.Result.UNAVAILABLE, normal)
         val relay = RelayState.current
         val connectionMessage = connectionIssue?.let(::getString) ?: relay.detail?.let(::senderNotice)
         val display = GuideTestDisplay(trial, redirect, normal, callSharingReady(), relay.connected,
@@ -1820,9 +1816,12 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             display.audio != CallAudio.Status.TWO_WAY -> setGuideAction(R.string.s_setup_audio, action = ::openAudioSetup)
-            redirect == null || normal == null -> setGuideAction(R.string.s_guide_audio_test_details, action = ::openRealAudioTest)
+            (supportsRedirect && redirect == null) || normal == null ->
+                setGuideAction(R.string.s_guide_audio_test_details, action = ::openRealAudioTest)
             else -> {
-                panel.addView(body(getString(R.string.s_guide_audio_test_unclear)).apply { gravity = Gravity.CENTER }, space(top = 12))
+                if (supportsRedirect) panel.addView(body(getString(R.string.s_guide_audio_test_unclear)).apply {
+                    gravity = Gravity.CENTER
+                }, space(top = 12))
                 setGuideAction(R.string.s_guide_audio_test_retry, action = ::openRealAudioTest)
             }
         }
@@ -1873,7 +1872,7 @@ class MainActivity : AppCompatActivity() {
         trial?.callId != null -> getString(R.string.s_real_audio_in_call)
         trial != null -> getString(R.string.s_real_audio_dial) + "\n\n" +
             getString(R.string.s_real_audio_waiting, audioTrialMode(trial.mode))
-        else -> RealCallAudioTest.Mode.entries.joinToString("\n") { mode ->
+        else -> realAudioTestModes().joinToString("\n") { mode ->
             "${audioTrialMode(mode)} · ${realAudioModeResult(mode)}"
         }
     }
@@ -1886,6 +1885,9 @@ class MainActivity : AppCompatActivity() {
     private fun callSharingReady() = Feature.CALLS.active(this) && Feature.CONTROL.active(this)
 
     private fun realAudioTestInstructions() = getString(R.string.s_real_audio_instructions, getString(R.string.s_real_audio_dial))
+
+    private fun realAudioTestModes() = if (supportsCallAudioRedirect()) RealCallAudioTest.Mode.entries
+        else listOf(RealCallAudioTest.Mode.NORMAL)
 
     private fun openRealAudioTest() {
         val test = RelayState.realAudioTest
@@ -1902,7 +1904,7 @@ class MainActivity : AppCompatActivity() {
                     addView(body(realAudioTestInstructions()).apply {
                         setPaddingRelative(dp(12), 0, dp(12), dp(12))
                     }, space())
-                    RealCallAudioTest.Mode.entries.forEach { mode ->
+                    realAudioTestModes().forEach { mode ->
                         addView(settingsRow(R.drawable.ic_call, audioTrialMode(mode), realAudioModeResult(mode)) {
                             picker.dismiss()
                             armRealAudioTest(mode)

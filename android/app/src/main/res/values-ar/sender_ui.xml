@@ -50,5 +50,5 @@
     <string name="s_reconnect_receiver">إعادة الاتصال بـ %1$s</string>
     <string name="s_guide_choose_access">اختر ما تريد مشاركته.</string>
     <string name="s_guide_skip_audio">تخطي صوت المكالمات</string>
-    <string name="s_audio_unsupported_short">يتطلب الصوت الثنائي Android 13 أو أحدث.</string>
+    <string name="s_audio_unsupported_short">يتطلب الصوت الثنائي Android 11 أو أحدث.</string>
 </resources>

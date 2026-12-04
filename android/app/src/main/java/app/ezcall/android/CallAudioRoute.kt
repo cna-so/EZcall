@@ -8,8 +8,9 @@ internal data class CallAudioRoute(val callId: String, val normal: Boolean, val 
         // shortcut: restrict the Normal workaround to the confirmed firmware until more builds are tested.
         fun prefersNormal(model: String, build: String) = model == "SM-A055F" && build == "A055FXXUJDZJ1"
 
-        fun initial(callId: String, normalOnly: Boolean, trial: RealCallAudioTest.Mode?, model: String, build: String) =
-            CallAudioRoute(callId, normal = trial != RealCallAudioTest.Mode.REDIRECT,
-                canSwitch = trial == null && !normalOnly && !prefersNormal(model, build))
+        fun initial(callId: String, normalOnly: Boolean, trial: RealCallAudioTest.Mode?, model: String, build: String,
+                    supportsRedirect: Boolean = true) =
+            CallAudioRoute(callId, normal = !supportsRedirect || trial != RealCallAudioTest.Mode.REDIRECT,
+                canSwitch = supportsRedirect && trial == null && !normalOnly && !prefersNormal(model, build))
     }
 }

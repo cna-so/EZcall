@@ -150,7 +150,7 @@
     <string name="s_wireless_leave_open">Dans « Débogage sans fil », choisissez d’associer l’appareil avec un code et gardez la fenêtre ouverte.</string>
     <string name="s_wireless_code">Code à six chiffres</string>
     <string name="s_wireless_enter">Saisir le code</string>
-    <string name="s_sender_name">Émetteur EasyCall</string>
+    <string name="s_sender_name">Émetteur EasyCall Test</string>
     <string name="s_relay_service_open">Le service Bluetooth n’est pas ouvert.</string>
     <string name="s_relay_discovery_failed">Échec de la recherche Bluetooth (%1$d).</string>
     <string name="s_ok">OK</string>
@@ -190,7 +190,7 @@
     <string name="s_audio_mode_retry_normal">Pour rester en mode normal en cas de perte de la route audio, choisissez « %1$s ».</string>
     <string name="s_audio_mode_help">Le mode automatique démarre chaque appel en mode normal. Si Android perd cette route audio, il peut essayer la redirection une fois. Le mode normal laisse le micro de ce téléphone actif et coupe ou baisse le volume de l’appel. Le changement s’applique dès l’appel suivant.</string>
     <string name="s_audio_mode_help_label">À propos des modes audio des appels</string>
-    <string name="s_audio_requires_android_13">Le transfert audio dans les deux sens nécessite Android 13 ou une version ultérieure et un téléphone émetteur compatible. Vous pouvez contrôler les appels depuis le récepteur, avec le son sur ce téléphone.</string>
+    <string name="s_audio_requires_compatible_android">Le transfert audio dans les deux sens nécessite Android 11 ou une version ultérieure et un téléphone émetteur compatible. Vous pouvez contrôler les appels depuis le récepteur, avec le son sur ce téléphone.</string>
     <string name="s_call_history">Historique des appels</string>
     <string name="s_share_call_history">Partagez les 100 derniers appels Android avec les récepteurs associés.</string>
     <string name="s_relay_open_call_audio">Commandes audio de l’appel</string>

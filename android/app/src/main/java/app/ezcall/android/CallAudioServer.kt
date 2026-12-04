@@ -1,11 +1,13 @@
 package app.ezcall.android
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.AttributionSource
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -39,6 +41,7 @@ import kotlin.system.exitProcess
 @SuppressLint("MissingPermission")
 class CallAudioServer private constructor(private val token: ByteArray) {
     private val audio: AudioManager? by lazy(::audioManager)
+    private val legacy = supportsPstnCallAudio() && !supportsCallAudioRedirect()
     private val clients = AtomicInteger()
     private val handset = HandsetAudio()
     private var media: Media? = null
@@ -133,7 +136,7 @@ class CallAudioServer private constructor(private val token: ByteArray) {
             val opened = runCatching { next.open() }.onFailure {
                 log("Couldn't open call audio: ${it.javaClass.simpleName}")
             }
-            if (opened.isFailure || next.record == null || (!redirect && next.track == null)) {
+            if (opened.isFailure || next.record == null || (!next.deferUplink && next.track == null)) {
                 next.close()
                 next.send(AudioBridge.ROUTE_FAILED, "Call audio is on the sending phone.".toByteArray())
                 log("Two-way call audio route unavailable")
@@ -161,9 +164,10 @@ class CallAudioServer private constructor(private val token: ByteArray) {
         }
     }
 
-    @SuppressLint("InlinedApi") // Redirection uses telephony devices opened only on Android 13 and later.
+    @SuppressLint("InlinedApi")
     private inner class Media(private val output: DataOutputStream, private val attempt: Int,
                               val allowRedirect: Boolean, private val trialId: Int?) {
+        val deferUplink = allowRedirect || legacy
         @Volatile private var running = true
         private val a05NormalAudio = !allowRedirect && CallAudioRoute.prefersNormal(Build.MODEL, Build.VERSION.INCREMENTAL)
         private val extraUplinkFrames = if (a05NormalAudio) 3 else 0
@@ -188,14 +192,14 @@ class CallAudioServer private constructor(private val token: ByteArray) {
         @Volatile private var checkDone = false
 
         fun open() {
-            if (!canIntercept()) return
+            if (!canIntercept() || (allowRedirect && !supportsCallAudioRedirect())) return
             // OFFHOOK can precede Telecom entering cellular call mode.
             for (attempt in 0..10) {
                 val mode = audio?.mode
                 if (mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_CALL_REDIRECT) {
                     if (record == null) openTelephonyDownlink()
                     if (record != null) {
-                        if (allowRedirect) return
+                        if (deferUplink) return
                         if (track == null) openUplink()
                         if (track != null) return
                     }
@@ -210,7 +214,7 @@ class CallAudioServer private constructor(private val token: ByteArray) {
         }
 
         fun play(expected: Int, pcm: ByteArray) {
-            if (pcm.isEmpty() || pcm.size % 2 != 0) return
+            if (pcm.isEmpty() || pcm.size % 2 != 0 || (legacy && pcm.size != AudioBridge.FRAME_BYTES)) return
             val frame = AudioBridge.QueuedPcm(pcm, SystemClock.elapsedRealtime())
             synchronized(this@CallAudioServer) {
                 if (media !== this || !running || readiness == 0 || readiness != expected) return
@@ -235,13 +239,14 @@ class CallAudioServer private constructor(private val token: ByteArray) {
             val acknowledgedAt = SystemClock.elapsedRealtime()
             runCatching {
                 val mode = handset.activate(allowRedirect)
-                // Open the redirect track after switching modes so audio policy selects the new route.
-                if (track == null) openUplink()
-                val sink = checkNotNull(track) { "Couldn't open telephony uplink in ${modeName(mode)} mode" }
-                sink.play()
-                val silence = ByteArray(AudioBridge.FRAME_BYTES * 2)
-                val primed = sink.write(silence, 0, silence.size, AudioTrack.WRITE_NON_BLOCKING)
-                check(primed >= 0) { "Uplink priming failed: $primed" }
+                if (legacy && track == null) {
+                    track = openLegacyUplink()
+                } else {
+                    // Open the redirect track after switching modes so audio policy selects the new route.
+                    if (track == null) openUplink()
+                    primeUplink(checkNotNull(track) { "Couldn't open telephony uplink in ${modeName(mode)} mode" })
+                }
+                val sink = checkNotNull(track)
                 val deadline = SystemClock.elapsedRealtime() + 250
                 while (streamFailure(activating = true) != null && SystemClock.elapsedRealtime() < deadline) Thread.sleep(25)
                 checkTelephonyOutput(sink)
@@ -272,6 +277,13 @@ class CallAudioServer private constructor(private val token: ByteArray) {
             }.onFailure { mediaFailed("Android couldn't relay call audio to the receiving phone.", it) }
         }
 
+        private fun primeUplink(sink: AudioTrack) {
+            sink.play()
+            val silence = ByteArray(AudioBridge.FRAME_BYTES * 2 * sink.channelCount)
+            val primed = sink.write(silence, 0, silence.size, AudioTrack.WRITE_NON_BLOCKING)
+            check(primed >= 0) { "Uplink priming failed: $primed" }
+        }
+
         fun relaying() = running && receiverReady && !failed
 
         private fun streamFailure(activating: Boolean = false): String? {
@@ -282,11 +294,13 @@ class CallAudioServer private constructor(private val token: ByteArray) {
             return when {
                 !running || failed -> "Telephony streams are closed"
                 input.recordingState != AudioRecord.RECORDSTATE_RECORDING -> "Telephony capture stopped"
+                legacy && input.routedDevice?.type != AudioDeviceInfo.TYPE_TELEPHONY -> "Telephony capture changed devices"
                 // Once active, the capture worker waits for persistent silencing before giving up.
                 activating && input.activeRecordingConfiguration?.isClientSilenced == true -> "Android silenced telephony capture"
                 captureGap >= 500 -> "Telephony capture stalled for ${captureGap}ms"
                 sink.playState != AudioTrack.PLAYSTATE_PLAYING -> "Telephony playback stopped"
-                route != null && route != AudioDeviceInfo.TYPE_TELEPHONY -> "Telephony playback moved to device type $route"
+                (legacy || route != null) && route != AudioDeviceInfo.TYPE_TELEPHONY ->
+                    "Telephony playback moved to device type $route"
                 else -> null
             }
         }
@@ -383,6 +397,9 @@ class CallAudioServer private constructor(private val token: ByteArray) {
                         continue
                     }
                     if (readiness == activeReadiness) {
+                        if (legacy && input.routedDevice?.type != AudioDeviceInfo.TYPE_TELEPHONY) {
+                            throw IOException("Downlink left the telephony device")
+                        }
                         if (echoFilter?.suppress(uplinkGeneration, frame) == true && !echoLogged) {
                             echoLogged = true
                             log("Normal call: suppressed injected audio in the downlink")
@@ -404,6 +421,7 @@ class CallAudioServer private constructor(private val token: ByteArray) {
             var tone: ByteArray? = null
             var toneOffset = 0
             var firstFrame = true
+            val stereo = if (legacy) ByteArray(AudioBridge.FRAME_BYTES * 2) else null
             val stats = AudioStats("Receiver audio", "received") {
                 ", PCM expired in activation=${voice.expiredFrames}, overflow in stream=${uplinkOverflow.get()}, " +
                     "track underruns=${runCatching { track?.underrunCount }.getOrNull()}"
@@ -444,11 +462,15 @@ class CallAudioServer private constructor(private val token: ByteArray) {
                     }
                     check?.injected(SystemClock.elapsedRealtime(), UplinkCheck.rms(pcm))
                     echoFilter?.remember(generation, pcm)
+                    val samples = if (sink.channelCount == 2 && stereo != null) {
+                        AudioBridge.copyMonoToStereo(pcm, stereo)
+                        stereo
+                    } else pcm
                     var offset = 0
                     var writeProgressAt = SystemClock.elapsedRealtime()
-                    while (running && receiverReady && generation == uplinkGeneration && offset < pcm.size) {
+                    while (running && receiverReady && generation == uplinkGeneration && offset < samples.size) {
                         checkTelephonyOutput(sink)
-                        val written = sink.write(pcm, offset, pcm.size - offset, AudioTrack.WRITE_NON_BLOCKING)
+                        val written = sink.write(samples, offset, samples.size - offset, AudioTrack.WRITE_NON_BLOCKING)
                         if (!receiverReady || generation != uplinkGeneration) break
                         if (written < 0) throw IOException("Call audio injection failed: $written")
                         if (written == 0) {
@@ -654,10 +676,9 @@ class CallAudioServer private constructor(private val token: ByteArray) {
 
         private fun checkTelephonyOutput(sink: AudioTrack) {
             // Some HALs only report the route after playback starts.
-            sink.routedDevice?.let {
-                check(it.type == AudioDeviceInfo.TYPE_TELEPHONY) {
-                    "Uplink left the modem route (device type=${it.type}, mode=${modeName()})"
-                }
+            val route = sink.routedDevice?.type
+            check((!legacy && route == null) || route == AudioDeviceInfo.TYPE_TELEPHONY) {
+                "Uplink left the modem route (device type=$route, mode=${modeName()})"
             }
         }
 
@@ -666,9 +687,49 @@ class CallAudioServer private constructor(private val token: ByteArray) {
 
         private fun openTelephonyDownlink() {
             val intercepted = runCatching {
-                hidden("getCallDownlinkExtractionAudioRecord", downlinkFormat()) as? AudioRecord
+                if (legacy) {
+                    val min = AudioRecord.getMinBufferSize(AudioBridge.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT)
+                    AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_DOWNLINK)
+                        .setAudioFormat(downlinkFormat()).setBufferSizeInBytes(maxOf(min, AudioBridge.FRAME_BYTES * 4))
+                        .apply {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setContext(AudioProcessContext.context)
+                        }.build()
+                } else hidden("getCallDownlinkExtractionAudioRecord", downlinkFormat()) as? AudioRecord
+            }.onFailure {
+                if (legacy) log("Legacy downlink refused: ${it.javaClass.simpleName}: ${it.message.orEmpty()}")
             }.getOrNull() ?: return
             if (started(intercepted)) record = intercepted
+        }
+
+        private fun openLegacyUplink(): AudioTrack {
+            val tx = checkNotNull(telephonyDevice(AudioManager.GET_DEVICES_OUTPUTS)) { "No unique Telephony TX device" }
+            // shortcut: test the relay's native rate, add resampling for verified HALs that need another rate.
+            for (channels in intArrayOf(AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.CHANNEL_OUT_MONO)) {
+                var candidate: AudioTrack? = null
+                try {
+                    val format = AudioFormat.Builder().setSampleRate(AudioBridge.SAMPLE_RATE)
+                        .setChannelMask(channels).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()
+                    // PCM with the default media usage selects INCALL_MUSIC when Telephony TX is preferred.
+                    val sink = AudioTrack.Builder().setAudioFormat(format).apply {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setContext(AudioProcessContext.context)
+                    }.build()
+                    candidate = sink
+                    check(sink.setPreferredDevice(tx)) { "Android refused the preferred Telephony TX device" }
+                    primeUplink(sink)
+                    val deadline = SystemClock.elapsedRealtime() + 250
+                    while (sink.routedDevice?.id != tx.id && SystemClock.elapsedRealtime() < deadline) Thread.sleep(25)
+                    check(sink.routedDevice?.id == tx.id) { "Legacy uplink did not reach Telephony TX" }
+                    candidate = null
+                    log("Legacy uplink opened at ${sink.sampleRate} Hz, channels=${sink.channelCount}")
+                    return sink
+                } catch (error: RuntimeException) {
+                    log("Legacy uplink refused for channel mask $channels: ${error.message.orEmpty()}")
+                } finally {
+                    candidate?.release()
+                }
+            }
+            error("Audio HAL did not route legacy uplink to Telephony TX")
         }
 
         private fun openUplink() {
@@ -676,10 +737,7 @@ class CallAudioServer private constructor(private val token: ByteArray) {
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()
             val candidate = runCatching { hidden("getCallUplinkInjectionAudioTrack", format) as? AudioTrack }.getOrNull() ?: return
             if (candidate.state == AudioTrack.STATE_INITIALIZED) {
-                audio?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-                    ?.filter { it.type == AudioDeviceInfo.TYPE_TELEPHONY }
-                    ?.singleOrNull()
-                    ?.let { candidate.setPreferredDevice(it) }
+                telephonyDevice(AudioManager.GET_DEVICES_OUTPUTS)?.let { candidate.setPreferredDevice(it) }
                 runCatching {
                     candidate.setBufferSizeInFrames(AudioBridge.FRAME_SAMPLES * 3)
                     candidate.setStartThresholdInFrames(AudioBridge.FRAME_SAMPLES * 2)
@@ -809,10 +867,19 @@ class CallAudioServer private constructor(private val token: ByteArray) {
 
     }
 
-    // Android 13 system APIs route call audio through the HAL's telephony RX and TX devices when the phone has them.
     private fun canIntercept(): Boolean = supportsPstnCallAudio() && runCatching {
-        AudioManager::class.java.getMethod("isPstnCallAudioInterceptable").invoke(audio) == true
+        if (legacy) {
+            missingLegacyPermissions().isEmpty() && telephonyDevice(AudioManager.GET_DEVICES_OUTPUTS) != null &&
+                telephonyDevice(AudioManager.GET_DEVICES_INPUTS) != null
+        } else AudioManager::class.java.getMethod("isPstnCallAudioInterceptable").invoke(audio) == true
     }.getOrDefault(false)
+
+    private fun telephonyDevice(direction: Int) =
+        audio?.getDevices(direction)?.singleOrNull { it.type == AudioDeviceInfo.TYPE_TELEPHONY }
+
+    private fun missingLegacyPermissions() = if (Process.myUid() == 0) emptyList() else listOf(
+        Manifest.permission.RECORD_AUDIO, Manifest.permission.CAPTURE_AUDIO_OUTPUT, Manifest.permission.MODIFY_PHONE_STATE
+    ).filter { AudioProcessContext.context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
 
     private fun diagnostics(): ByteArray {
         val manager = audio
@@ -830,6 +897,7 @@ class CallAudioServer private constructor(private val token: ByteArray) {
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE}) soc=$soc")
             appendLine("Build: ${Build.FINGERPRINT}")
             appendLine("Interceptable: ${canIntercept()} mode=${runCatching { manager?.mode }.getOrNull()} telephony $telephony")
+            if (legacy) appendLine("Legacy audio missing permissions: ${missingLegacyPermissions().joinToString().ifEmpty { "none" }}")
             appendLine("Redirect: active=${handset.isRedirected()} allowed=${synchronized(this@CallAudioServer) { media?.allowRedirect }}")
             appendLine("Last uplink check: $lastCheck")
             appendLine("Log:")
@@ -847,7 +915,7 @@ class CallAudioServer private constructor(private val token: ByteArray) {
 
     companion object {
         const val TOKEN_ENV = "XCALL_AUDIO_TOKEN"
-        const val PROCESS_NAME = "ezcall_audio"
+        const val PROCESS_NAME = "ezcall_audio_t"
         private const val CALL_STREAM = AudioManager.STREAM_VOICE_CALL
         private const val REDIRECT_SETTLE_MS = 400L
         private const val CHECK_SETTLE_MS = 1_500L

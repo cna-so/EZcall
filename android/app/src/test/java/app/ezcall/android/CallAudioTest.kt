@@ -38,10 +38,26 @@ class CallAudioTest {
         assertFalse(clock.isStalled(720_720L))
     }
 
-    @Test fun cellularAudioRelayRequiresAtLeastAndroid13OnTheSender() {
-        assertFalse(supportsPstnCallAudio(31))
-        assertFalse(supportsPstnCallAudio(32))
+    @Test fun android11Through12LCanRelayCallsOnlyInNormalMode() {
+        assertFalse(supportsPstnCallAudio(29))
+        for (sdk in 30..32) {
+            assertTrue(supportsPstnCallAudio(sdk))
+            assertFalse(supportsCallAudioRedirect(sdk))
+            val route = CallAudioRoute.initial("call", false, null, "other", "other",
+                supportsRedirect = supportsCallAudioRedirect(sdk))
+            assertTrue(route.normal)
+            assertNull(route.alternate())
+            assertTrue(CallAudioRoute.initial("call", false, RealCallAudioTest.Mode.REDIRECT, "other", "other",
+                supportsRedirect = supportsCallAudioRedirect(sdk)).normal)
+        }
         assertTrue(supportsPstnCallAudio(33))
+        assertTrue(supportsCallAudioRedirect(33))
+    }
+
+    @Test fun legacyStereoUplinkDuplicatesWholePcm16SamplesInBothChannels() {
+        val stereo = ByteArray(8)
+        AudioBridge.copyMonoToStereo(byteArrayOf(1, -128, 2, 127), stereo)
+        assertArrayEquals(byteArrayOf(1, -128, 1, -128, 2, 127, 2, 127), stereo)
     }
 
     @Test fun galaxyA05AutomaticKeepsNormalOnTheReportedFirmwareButAllowsTheRedirectTrial() {

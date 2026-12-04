@@ -150,7 +150,7 @@
     <string name="s_wireless_leave_open">«Kablosuz hata ayıklama» bölümünde cihazı eşleştirme koduyla eşleştirmeyi seçin ve pencereyi açık bırakın.</string>
     <string name="s_wireless_code">Altı haneli kod</string>
     <string name="s_wireless_enter">Kodu gir</string>
-    <string name="s_sender_name">EasyCall Gönderici</string>
+    <string name="s_sender_name">EasyCall Gönderici Test</string>
     <string name="s_relay_service_open">Bluetooth servisi açılmadı.</string>
     <string name="s_relay_discovery_failed">Bluetooth taraması başarısız oldu (%1$d).</string>
     <string name="s_ok">Tamam</string>
@@ -189,7 +189,7 @@
     <string name="s_audio_mode_retry_normal">Ses yolu kaybolduğunda normal modda kalmak için «%1$s» seçeneğini seçin.</string>
     <string name="s_audio_mode_help">Otomatik mod her aramaya normal modda başlar. Android ses yolunu kaybederse yönlendirmeyi bir kez deneyebilir. Normal mod bu telefonun mikrofonunu açık bırakır ve arama sesini kapatır veya kısar. Değişiklik sonraki aramadan itibaren geçerlidir.</string>
     <string name="s_audio_mode_help_label">Arama sesi modları hakkında</string>
-    <string name="s_audio_requires_android_13">İki yönlü arama sesi aktarımı için Android 13 veya üzeri ve uyumlu bir gönderen telefon gerekir. Aramaları alıcı telefondan yönetebilirsiniz ve ses bu telefonda kalır.</string>
+    <string name="s_audio_requires_compatible_android">İki yönlü arama sesi aktarımı için Android 11 veya üzeri ve uyumlu bir gönderen telefon gerekir. Aramaları alıcı telefondan yönetebilirsiniz ve ses bu telefonda kalır.</string>
     <string name="s_call_history">Arama geçmişi</string>
     <string name="s_share_call_history">Son 100 Android aramasını bağlı alıcılarla paylaşın.</string>
     <string name="s_relay_open_call_audio">Arama sesi denetimleri</string>

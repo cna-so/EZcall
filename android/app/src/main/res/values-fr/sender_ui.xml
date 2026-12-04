@@ -50,5 +50,5 @@
     <string name="s_reconnect_receiver">Reconnecter à %1$s</string>
     <string name="s_guide_choose_access">Choisissez quoi partager.</string>
     <string name="s_guide_skip_audio">Ignorer le son des appels</string>
-    <string name="s_audio_unsupported_short">Le son bidirectionnel exige Android 13+.</string>
+    <string name="s_audio_unsupported_short">Le son bidirectionnel exige Android 11 ou une version ultérieure.</string>
 </resources>

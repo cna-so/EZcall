@@ -21,7 +21,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
-internal fun supportsPstnCallAudio(sdk: Int = Build.VERSION.SDK_INT) = sdk >= Build.VERSION_CODES.TIRAMISU
+internal fun supportsPstnCallAudio(sdk: Int = Build.VERSION.SDK_INT) = sdk >= Build.VERSION_CODES.R
+internal fun supportsCallAudioRedirect(sdk: Int = Build.VERSION.SDK_INT) = sdk >= Build.VERSION_CODES.TIRAMISU
 
 /**
  * Relay side of live call audio. The privileged component captures the far end of the SIM call and injects the
@@ -449,7 +450,7 @@ internal class CallAudio(private val context: Context, private val events: Event
         }
 
         internal fun rootLaunchCommand(apk: String, port: Int, token: ByteArray): String {
-            require(apk.matches(Regex("/data/app/(?:~~[A-Za-z0-9_=+-]+/)?app\\.ezcall\\.android-[A-Za-z0-9_=+-]+/base\\.apk")))
+            require(apk.matches(Regex("/data/app/(?:~~[A-Za-z0-9_=+-]+/)?app\\.ezcall\\.android\\.legacytest-[A-Za-z0-9_=+-]+/base\\.apk")))
             return "export PATH=/system/bin; [ \"\$(id -u)\" = 0 ] || exit 1; echo $ROOT_GRANTED; " +
                 launchCommand(apk, port, token, root = true)
         }

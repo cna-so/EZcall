@@ -150,7 +150,7 @@
     <string name="s_wireless_leave_open">في «تصحيح الأخطاء اللاسلكي»، اختر إقران الجهاز باستخدام رمز الاقتران واترك تلك النافذة مفتوحة.</string>
     <string name="s_wireless_code">رمز من ستة أرقام</string>
     <string name="s_wireless_enter">إدخال الرمز</string>
-    <string name="s_sender_name">مرسِل EasyCall</string>
+    <string name="s_sender_name">مرسِل EasyCall التجريبي</string>
     <string name="s_relay_service_open">لم يتم فتح خدمة Bluetooth.</string>
     <string name="s_relay_discovery_failed">تعذّر اكتشاف أجهزة البلوتوث (%1$d).</string>
     <string name="s_ok">حسنًا</string>
@@ -193,7 +193,7 @@
     <string name="s_audio_mode_retry_normal">لإبقاء المكالمة في الوضع العادي عند فقد مسار الصوت، اختر «%1$s».</string>
     <string name="s_audio_mode_help">يبدأ الوضع التلقائي كل مكالمة بالوضع العادي. إذا فقد Android مسار الصوت، يمكنه تجربة تحويل الصوت مرة واحدة. في الوضع العادي يبقى ميكروفون هذا الهاتف نشطًا ويُكتم صوت المكالمة عليه أو يُخفّض. يسري التغيير من المكالمة التالية.</string>
     <string name="s_audio_mode_help_label">حول أوضاع صوت المكالمات</string>
-    <string name="s_audio_requires_android_13">يتطلب نقل صوت المكالمة في الاتجاهين Android 13 أو أحدث وهاتفًا مُرسِلًا متوافقًا. يمكنك التحكم بالمكالمات من الهاتف المُستقبِل وسيبقى الصوت على هذا الهاتف.</string>
+    <string name="s_audio_requires_compatible_android">يتطلب نقل صوت المكالمة في الاتجاهين Android 11 أو أحدث وهاتفًا مُرسِلًا متوافقًا. يمكنك التحكم بالمكالمات من الهاتف المُستقبِل وسيبقى الصوت على هذا الهاتف.</string>
     <string name="s_call_history">سجل المكالمات</string>
     <string name="s_share_call_history">شارك آخر 100 مكالمة على Android مع الأجهزة المستقبلة المرتبطة.</string>
     <string name="s_relay_open_call_audio">التحكم في صوت المكالمة</string>

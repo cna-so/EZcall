@@ -154,7 +154,7 @@
     <string name="s_wireless_leave_open">In Wireless debugging, open Pair device with pairing code and leave that window open.</string>
     <string name="s_wireless_code">Six-digit code</string>
     <string name="s_wireless_enter">Enter code</string>
-    <string name="s_sender_name">EasyCall Sender</string>
+    <string name="s_sender_name">EasyCall Sender Test</string>
     <string name="s_relay_service_open">The Bluetooth service did not open.</string>
     <string name="s_relay_discovery_failed">Bluetooth discovery failed (%1$d).</string>
     <string name="s_ok">OK</string>
@@ -195,7 +195,7 @@
     <string name="s_audio_mode_retry_normal">To keep the call in Normal when Android loses the audio route, choose %1$s.</string>
     <string name="s_audio_mode_help">Automatic starts every call in Normal. If Android loses that audio route, it can try Redirect once. Normal keeps this phone’s microphone on and mutes or lowers its call volume during the relay. Changes apply from the next call.</string>
     <string name="s_audio_mode_help_label">About call audio modes</string>
-    <string name="s_audio_requires_android_13">Two-way call audio requires Android 13 or later and a compatible sending phone. On this phone you can still control calls from the receiver while the sound stays here.</string>
+    <string name="s_audio_requires_compatible_android">Two-way call audio needs Android 11 or later and a compatible Sender. You can still control calls from the Receiver while audio stays on this phone.</string>
     <string name="s_call_history">Call history</string>
     <string name="s_share_call_history">Share the last 100 Android calls with linked receivers.</string>
     <string name="s_relay_open_call_audio">Call audio controls</string>

@@ -1616,7 +1616,7 @@ internal class RelayService : Service() {
         audioPublished = false
         val plan = routePlan?.takeIf { it.callId == id } ?:
             CallAudioRoute.initial(id, CallAudio.Setup.normalCallMode(this), trial?.mode,
-                Build.MODEL, Build.VERSION.INCREMENTAL).also {
+                Build.MODEL, Build.VERSION.INCREMENTAL, supportsRedirect = supportsCallAudioRedirect()).also {
                 routePlan = it
                 RelayState.lastAudioDelivery = null
                 RelayState.lastUplinkReception = null
