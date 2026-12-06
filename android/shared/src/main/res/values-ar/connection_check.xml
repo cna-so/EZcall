@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ez_link_check_title">اختبار الاتصال</string>
+    <string name="ez_link_check_hint">تحقق من البلوتوث والاتصال الآمن بالهاتف الآخر.</string>
+    <string name="ez_link_check_testing">جارٍ الاختبار: %1$s</string>
+    <string name="ez_link_check_attempt">المحاولة %1$d · %2$s: %3$s (%4$d مللي ثانية)</string>
+    <string name="ez_link_check_ready">إعدادات الهاتف</string>
+    <string name="ez_link_check_discovery">البحث عبر البلوتوث</string>
+    <string name="ez_link_check_gatt">اتصال البلوتوث</string>
+    <string name="ez_link_check_services">خدمة البلوتوث</string>
+    <string name="ez_link_check_auth">الاقتران الآمن</string>
+    <string name="ez_link_check_round_trip">رسالة الاختبار</string>
+    <string name="ez_link_check_bluetooth_off">البلوتوث متوقف</string>
+    <string name="ez_link_check_permission">لم يُمنح إذن البلوتوث</string>
+    <string name="ez_link_check_not_paired">لا يوجد هاتف مقترن</string>
+    <string name="ez_link_check_paused">الاتصال متوقف مؤقتًا</string>
+    <string name="ez_link_check_relay_off">خدمة الاتصال متوقفة</string>
+    <string name="ez_link_check_location">الموقع متوقف</string>
+    <string name="ez_link_check_scan_failed">تعذّر البحث عبر البلوتوث</string>
+    <string name="ez_link_check_gatt_failed">تعذّر الاتصال عبر البلوتوث</string>
+    <string name="ez_link_check_services_failed">لم تستجب خدمة البلوتوث</string>
+    <string name="ez_link_check_auth_failed">تعذّر التحقق من الاقتران الآمن</string>
+    <string name="ez_link_check_link_lost">انقطع اتصال البلوتوث</string>
+    <string name="ez_link_check_timeout">انتهت مهلة الانتظار</string>
+    <string name="ez_link_check_send_failed">تعذّر إرسال رسالة الاختبار</string>
+    <string name="ez_link_check_send">إرسال تقرير الاختبار</string>
+    <string name="ez_link_check_consent">هل تريد إرسال طراز الهاتف وإصدارات التطبيق والنظام وإعدادات البلوتوث والطاقة ونتائج الاختبار إلى EZcall لتحسين الاتصال؟ لا يحتوي التقرير على جهات الاتصال أو الأرقام أو الرسائل أو عناوين البلوتوث أو مفاتيح الاقتران.</string>
+    <string name="ez_link_check_sent">تم إرسال تقرير الاختبار.</string>
+    <string name="ez_link_check_failed">تعذّر إرسال تقرير الاختبار. حاول مرة أخرى.</string>
+</resources>

@@ -122,7 +122,7 @@ struct CheckAndroidConnectionIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let relay = try await connectedSiriRelay(requiresCurrentBuild: false)
         relay.testConnection()
-        let deadline = ContinuousClock.now + .seconds(11)
+        let deadline = ContinuousClock.now + .seconds(32)
         while relay.testing, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(200))
         }

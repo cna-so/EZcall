@@ -75,6 +75,9 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
 import app.ezcall.android.ModalSheetBuilder
+import app.ezcall.android.ConnectionCheck
+import app.ezcall.android.LinkIssue
+import app.ezcall.android.confirmConnectionTestReport
 import app.ezcall.android.ModalSheetDialog
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
@@ -140,6 +143,7 @@ open class ReceiverActivity : AppCompatActivity() {
     private lateinit var forgetSettings: View
     private lateinit var syncSetting: SettingRow
     private lateinit var testSetting: SettingRow
+    private lateinit var testReportSetting: SettingRow
     private lateinit var senderBattery: SettingRow
     private lateinit var networkNote: TextView
     private lateinit var enableInternet: SettingRow
@@ -1666,10 +1670,12 @@ open class ReceiverActivity : AppCompatActivity() {
                         ReceiverService.current?.sync()
                     }.apply { updateDetail(getString(R.string.r_sync_detail)) }
                     addView(syncSetting)
-                    testSetting = SettingRow(R.drawable.receiver_check, getString(R.string.r_test), opensPage = true) {
-                        ReceiverService.current?.test()
-                    }.apply { updateDetail(getString(R.string.r_check_link)) }
+                    testSetting = SettingRow(R.drawable.receiver_check, getString(R.string.r_test), click = ::testConnection)
                     addView(testSetting)
+                    testReportSetting = SettingRow(R.drawable.receiver_check, getString(R.string.ez_link_check_send)) {
+                        ConnectionCheck.report()?.let { confirmConnectionTestReport(it) }
+                    }.apply { isVisible = false }
+                    addView(testReportSetting)
                 }, fullWidth(top = 6))
 
                 addView(settingsHeading(R.string.r_sender_phone), fullWidth(top = 18))
@@ -1920,8 +1926,10 @@ open class ReceiverActivity : AppCompatActivity() {
         settingsLinkDetail.isVisible = detail.isNotEmpty()
         settingsRecovery.isVisible = recovery != 0
         if (recovery != 0) settingsRecovery.updateTitle(getString(recoveryLabel(recovery)))
-        val idle = connected && !state.syncing && state.detail != "Testing the connection…"
-        testSetting.isEnabled = idle
+        val idle = connected && !state.syncing && !ConnectionCheck.running
+        testSetting.isEnabled = !ConnectionCheck.running && !state.syncing
+        testSetting.updateDetail(ConnectionCheck.detail(this) ?: getString(R.string.r_check_link))
+        testReportSetting.isVisible = ConnectionCheck.report() != null
         syncSetting.isEnabled = idle && state.inCall?.state != "active"
         senderBattery.updateDetail(state.senderBattery?.let { NumberFormat.getPercentInstance().format(it / 100.0) }
             ?: getString(R.string.r_sender_unavailable))
@@ -2100,6 +2108,22 @@ open class ReceiverActivity : AppCompatActivity() {
             R.string.r_reconnect_now -> startReceiver()
         }
         render()
+    }
+
+    private fun testConnection() {
+        val nearby = ReceiverBluetooth.hasPermission(this)
+        val bluetooth = getSystemService(BluetoothManager::class.java).adapter
+        val blocked = when {
+            !nearby -> LinkIssue.PERMISSION_DENIED
+            bluetooth?.isEnabled != true -> LinkIssue.BLUETOOTH_OFF
+            !ReceiverBluetooth.locationEnabled(this) -> LinkIssue.LOCATION_OFF
+            !state.paired -> LinkIssue.NOT_PAIRED
+            else -> null
+        }
+        if (blocked == null && ReceiverService.current == null) startReceiver()
+        ConnectionCheck.start(applicationContext, "android_receiver", nearby, blocked,
+            ping = { ReceiverService.current?.connectionTestPing(it) == true },
+            reconnect = { ReceiverService.current?.retryConnectionTest() }, changed = ReceiverState::changed)
     }
 
     private fun confirmForget() {

@@ -40,6 +40,25 @@ const reportFields = {
     recent_events: value => Array.isArray(value) && value.length <= 40 && value.every(code => eventCodes.has(code)),
 };
 
+const stages = new Set('prerequisites discovery gatt services authentication round_trip'.split(' '));
+const issues = new Set(`bluetooth_off permission_denied not_paired paused relay_off location_off scan_failed gatt_failed
+    services_failed auth_failed link_lost timeout send_failed`.split(/\s+/));
+const attemptFields = {
+    stage: value => stages.has(value), error: value => issues.has(value),
+    status: value => integer(value) && value <= 65_535,
+    elapsed_ms: value => integer(value) && value <= 120_000,
+    milestones: value => Array.isArray(value) && value.length <= stages.size && value.every(stage => stages.has(stage)),
+};
+const testFields = {
+    schema: value => value === 2,
+    test: {role: value => ['sender', 'android_receiver', 'iphone_receiver'].includes(value),
+        ...fields('model os app', text),
+        ...fields('bluetooth_on nearby_permission power_save battery_optimized background_restricted', flag)},
+    attempts: value => Array.isArray(value) && value.length >= 1 && value.length <= 2 && value.every(attempt =>
+        validFields(attempt, attemptFields) && stages.has(attempt.stage) && integer(attempt.elapsed_ms) &&
+        Array.isArray(attempt.milestones) && (attempt.error != null || attempt.stage === 'round_trip')),
+};
+
 function validFields(value, rules) {
     return value !== null && typeof value === 'object' && !Array.isArray(value) &&
         Object.entries(value).every(([key, item]) => {
@@ -47,6 +66,15 @@ function validFields(value, rules) {
             const rule = rules[key];
             return typeof rule === 'function' ? item === null || rule(item) : validFields(item, rule);
         });
+}
+
+function validReport(value) {
+    if (value?.schema === 2) {
+        return validFields(value, testFields) && !!value.test?.role && !!value.test?.model?.trim() &&
+            !!value.test.os?.trim() && Array.isArray(value.attempts);
+    }
+    return validFields(value, reportFields) && value.schema === 1 && !!value.profile?.device?.model?.trim() &&
+        integer(value.profile.device.sdk) && !!value.journal && Array.isArray(value.recent_events);
 }
 
 function connectionReports(database, clock, readKeyHash) {
@@ -94,10 +122,7 @@ function connectionReports(database, clock, readKeyHash) {
             }
             value = JSON.parse(Buffer.concat(chunks).toString('utf8'));
         } catch { return res.writeHead(400).end(); }
-        if (!validFields(value, reportFields) || value.schema !== 1 || !value.profile?.device?.model?.trim() ||
-            !integer(value.profile.device.sdk) || !value.journal || !Array.isArray(value.recent_events)) {
-            return res.writeHead(400).end();
-        }
+        if (!validReport(value)) return res.writeHead(400).end();
         const now = clock();
         expire.run(now - retention);
         // Bound storage and write load without tracking device identifiers or addresses.

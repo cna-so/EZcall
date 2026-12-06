@@ -35,6 +35,9 @@ import app.ezcall.android.SimRoutes
 import app.ezcall.android.SmsCursor
 import app.ezcall.android.TEST_ECHO_SEQUENCE
 import app.ezcall.android.Wire
+import app.ezcall.android.ConnectionCheck
+import app.ezcall.android.LinkIssue
+import app.ezcall.android.LinkStage
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -397,19 +400,15 @@ internal class ReceiverService : Service() {
         if (snapshot != null && audioID == null) handler.postDelayed(syncTimeout, 60_000)
     }
 
-    fun test() {
-        if (!state.connected) return
-        val request = id()
-        if (send("ping", request)) {
-            ping = request
-            show("Testing the connection…")
-            handler.postDelayed({
-                if (ping == request) {
-                    ping = null
-                    show("The sending phone did not answer the test.")
-                }
-            }, 6_000)
-        }
+    fun connectionTestPing(id: String): Boolean {
+        if (!state.connected) return false
+        val sent = send("ping", id)
+        if (!sent) ConnectionCheck.signal(LinkStage.ROUND_TRIP, LinkIssue.SEND_FAILED)
+        return sent
+    }
+
+    fun retryConnectionTest() {
+        if (!state.connected && state.inCall == null && audioIntentID == null) link?.retryConnectionTest()
     }
 
     fun setSenderInternet(enabled: Boolean) {
@@ -880,7 +879,6 @@ internal class ReceiverService : Service() {
     }
 
     private var muted = false
-    private var ping: String? = null
 
     private fun rekey(used: ByteArray, next: ByteArray): Boolean {
         check(!leaving && !closing)
@@ -977,10 +975,10 @@ internal class ReceiverService : Service() {
                 state.changed()
             }
             "contact_result" -> finishContactWrite(id, message.optString("status"))
-            "pong" -> if (id == ping) {
-                ping = null
-                show("Connection test passed.")
+            "ping" -> if (id.length == 36 && runCatching { UUID.fromString(id).toString().equals(id, true) }.getOrDefault(false)) {
+                send("pong", id)
             }
+            "pong" -> ConnectionCheck.reply(id)
             "sender_status" -> {
                 state.senderStatusSeen = true
                 state.phoneTools = message.optJSONObject("phone_tools")
@@ -1893,7 +1891,6 @@ internal class ReceiverService : Service() {
         handler.removeCallbacks(syncTimeout)
         lastCallAlert = null
         awaitingSystemCall = null
-        ping = null
         pendingCall = null
         if (hadUnconfirmedSms) smsUnconfirmed = true
         alerts.cancel(CALL_ALERT)

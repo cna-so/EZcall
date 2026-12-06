@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ez_link_check_title">Bağlantıyı test et</string>
+    <string name="ez_link_check_hint">Bluetooth’u ve diğer telefonla güvenli bağlantıyı kontrol edin.</string>
+    <string name="ez_link_check_testing">Test ediliyor: %1$s</string>
+    <string name="ez_link_check_attempt">Deneme %1$d · %2$s: %3$s (%4$d ms)</string>
+    <string name="ez_link_check_ready">Telefon ayarları</string>
+    <string name="ez_link_check_discovery">Bluetooth taraması</string>
+    <string name="ez_link_check_gatt">Bluetooth bağlantısı</string>
+    <string name="ez_link_check_services">Bluetooth hizmeti</string>
+    <string name="ez_link_check_auth">Güvenli eşleştirme</string>
+    <string name="ez_link_check_round_trip">Test mesajı</string>
+    <string name="ez_link_check_bluetooth_off">Bluetooth kapalı</string>
+    <string name="ez_link_check_permission">Bluetooth izni verilmemiş</string>
+    <string name="ez_link_check_not_paired">Eşleştirilmiş telefon yok</string>
+    <string name="ez_link_check_paused">Bağlantı duraklatıldı</string>
+    <string name="ez_link_check_relay_off">Aktarma hizmeti durduruldu</string>
+    <string name="ez_link_check_location">Konum kapalı</string>
+    <string name="ez_link_check_scan_failed">Bluetooth taraması başarısız oldu</string>
+    <string name="ez_link_check_gatt_failed">Bluetooth bağlantısı kurulamadı</string>
+    <string name="ez_link_check_services_failed">Bluetooth hizmeti yanıt vermedi</string>
+    <string name="ez_link_check_auth_failed">Güvenli eşleştirme başarısız oldu</string>
+    <string name="ez_link_check_link_lost">Bluetooth bağlantısı kesildi</string>
+    <string name="ez_link_check_timeout">Zaman aşımına uğradı</string>
+    <string name="ez_link_check_send_failed">Test mesajı gönderilemedi</string>
+    <string name="ez_link_check_send">Test raporunu gönder</string>
+    <string name="ez_link_check_consent">Bağlantıyı iyileştirmek için telefon modeli, uygulama ve sistem sürümleri, Bluetooth ve pil ayarları ve test sonuçları EZcall’a gönderilsin mi? Raporda kişiler, numaralar, mesajlar, Bluetooth adresleri veya eşleştirme anahtarları yer almaz.</string>
+    <string name="ez_link_check_sent">Test raporu gönderildi.</string>
+    <string name="ez_link_check_failed">Test raporu gönderilemedi. Tekrar deneyin.</string>
+</resources>

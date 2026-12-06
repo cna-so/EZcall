@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ez_link_check_title">Test connection</string>
+    <string name="ez_link_check_hint">Check Bluetooth and the secure link to the other phone.</string>
+    <string name="ez_link_check_testing">Testing: %1$s</string>
+    <string name="ez_link_check_attempt">Attempt %1$d · %2$s: %3$s (%4$d ms)</string>
+    <string name="ez_link_check_ready">Phone settings</string>
+    <string name="ez_link_check_discovery">Bluetooth discovery</string>
+    <string name="ez_link_check_gatt">Bluetooth connection</string>
+    <string name="ez_link_check_services">Bluetooth service</string>
+    <string name="ez_link_check_auth">Secure pairing</string>
+    <string name="ez_link_check_round_trip">Test message</string>
+    <string name="ez_link_check_bluetooth_off">Bluetooth is off</string>
+    <string name="ez_link_check_permission">Bluetooth permission is missing</string>
+    <string name="ez_link_check_not_paired">No phone is paired</string>
+    <string name="ez_link_check_paused">The connection is paused</string>
+    <string name="ez_link_check_relay_off">The relay service is stopped</string>
+    <string name="ez_link_check_location">Location is off</string>
+    <string name="ez_link_check_scan_failed">Bluetooth discovery failed</string>
+    <string name="ez_link_check_gatt_failed">Bluetooth could not connect</string>
+    <string name="ez_link_check_services_failed">The Bluetooth service did not respond</string>
+    <string name="ez_link_check_auth_failed">Secure pairing failed</string>
+    <string name="ez_link_check_link_lost">The Bluetooth link dropped</string>
+    <string name="ez_link_check_timeout">Timed out</string>
+    <string name="ez_link_check_send_failed">The test message could not be sent</string>
+    <string name="ez_link_check_send">Send test report</string>
+    <string name="ez_link_check_consent">Send the phone model, app and system versions, Bluetooth and power settings, and test results to EZcall to improve connection reliability? The report contains no contacts, numbers, messages, Bluetooth addresses or pairing secrets.</string>
+    <string name="ez_link_check_sent">Test report sent.</string>
+    <string name="ez_link_check_failed">Could not send the test report. Please try again.</string>
+</resources>

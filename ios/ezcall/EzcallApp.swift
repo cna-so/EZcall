@@ -2178,6 +2178,9 @@ private struct RelaySettings: View {
     @State private var confirmForget = false
     @State private var showLiveStatusError = false
     @State private var importingDeviceContacts = false
+    @State private var confirmTestReport = false
+    @State private var sendingTestReport = false
+    @State private var testReportStatus: String?
     @State private var importResult: Bool?
 
     var body: some View {
@@ -2312,20 +2315,40 @@ private struct RelaySettings: View {
                 }
                 Button { relay.testConnection() } label: {
                     if relay.testing {
-                        ProgressView("Testing…")
+                        ProgressView(ezText("Testing: %@", ezText(relay.connectionTestStage.title)))
                     } else {
                         Label("Test Connection", systemImage: "checkmark.circle")
                     }
                 }
-                .disabled(relay.status != .connected || relay.testing)
+                .disabled(relay.testing || sendingTestReport)
+                if !relay.testing, !relay.connectionTestAttempts.isEmpty {
+                    Button { confirmTestReport = true } label: {
+                        Label("Send test report", systemImage: "paperplane")
+                    }
+                    .disabled(sendingTestReport)
+                    .alert("Send test report", isPresented: $confirmTestReport, presenting: relay.connectionTestReport()) { report in
+                        Button("Cancel", role: .cancel) {}
+                        Button("Send test report") {
+                            sendingTestReport = true
+                            Task { @MainActor in
+                                let sent = await relay.uploadConnectionTestReport(report)
+                                testReportStatus = sent ? "Test report sent." : "Could not send the test report. Please try again."
+                                sendingTestReport = false
+                            }
+                        }
+                    } message: { _ in
+                        Text("Send the phone model, app and system versions, Bluetooth and power settings, and test results to EZcall to improve connection reliability? The report contains no contacts, numbers, messages, Bluetooth addresses or pairing secrets.")
+                    }
+                }
             } footer: {
                 if relay.status != .connected, let feedback = relay.feedback {
                     Text(LocalizedStringKey(feedback))
                 }
-                if let result = relay.testResult {
-                    Text(LocalizedStringKey(result))
+                ForEach(relay.connectionTestAttempts.indices, id: \.self) { index in
+                    Text(relay.connectionTestAttempts[index].summary(number: index + 1))
                 }
             }
+                if let testReportStatus { Text(LocalizedStringKey(testReportStatus)) }
 
             if RelayController.supportsLiveStatus {
                 Section {

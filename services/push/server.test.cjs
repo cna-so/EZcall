@@ -72,6 +72,25 @@ test('reports enforce their schema, protect reads and expire', async t => {
     assert.deepEqual(await (await read(token)).json(), {reports: [], next_before: null});
 });
 
+test('connection tests keep the failed stage and retry without accepting raw diagnostic data', async t => {
+    const token = randomBytes(32).toString('hex');
+    const client = await fixture(t, () => assert.fail('Unexpected call delivery'), undefined, undefined, token);
+    const report = {schema: 2, test: {role: 'android_receiver', model: 'Test Phone', os: '16', app: '1.0',
+        bluetooth_on: true, nearby_permission: true, background_restricted: false}, attempts: [
+        {stage: 'gatt', elapsed_ms: 16_000, error: 'gatt_failed', status: 133, milestones: ['discovery', 'gatt']},
+        {stage: 'round_trip', elapsed_ms: 510, milestones: ['gatt', 'services', 'authentication', 'round_trip']},
+    ]};
+    const send = body => client.request('/v1/reports', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
+    });
+    assert.equal((await send({...report, test: {...report.test, bluetooth_address: 'private'}})).status, 400);
+    assert.equal((await send({...report, attempts: [{...report.attempts[0], error: 'raw exception text'}]})).status, 400);
+    assert.equal((await send({...report, attempts: [...report.attempts, report.attempts[1]]})).status, 400);
+    assert.equal((await send(report)).status, 204);
+    const response = await client.request('/v1/reports', {headers: {Authorization: `Bearer ${token}`}});
+    assert.deepEqual((await response.json()).reports[0].report, report);
+});
+
 test('a token at its route limit may renew or release an existing route', async t => {
     const client = await fixture(t, () => assert.fail('Unexpected call delivery'));
     const existing = randomBytes(32).toString('hex');

@@ -1,5 +1,9 @@
 package app.ezcall.receiver
 
+import app.ezcall.android.ConnectionCheck
+import app.ezcall.android.LinkIssue
+import app.ezcall.android.LinkStage
+
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -104,7 +108,11 @@ internal class BleReceiver(
     }
     private val setupTimeout = Runnable {
         if (audioSubscription?.inFlight == true) retryAfterAudioSubscriptionTimeout()
-        else retry("The relay did not respond.")
+        else {
+            ConnectionCheck.signal(if (hello != null || session != null) LinkStage.AUTHENTICATION
+                else if (discovering) LinkStage.SERVICES else LinkStage.GATT, LinkIssue.TIMEOUT)
+            retry("The relay did not respond.")
+        }
     }
     private val writeTimeout = Runnable {
         if (audioSubscription?.inFlight == true) {
@@ -121,6 +129,10 @@ internal class BleReceiver(
     fun start() {
         active = true
         startScan()
+    }
+
+    fun retryConnectionTest() {
+        if (peer != null && !ready) retry("Looking for the sending phone…")
     }
 
     fun stop() {
@@ -228,6 +240,7 @@ internal class BleReceiver(
         val adapter = context.getSystemService(BluetoothManager::class.java).adapter
         val current = runCatching { adapter?.bluetoothLeScanner }.getOrNull()
         if (current == null) {
+            ConnectionCheck.signal(LinkStage.PREREQUISITES, LinkIssue.BLUETOOTH_OFF)
             status("Turn on Bluetooth to receive calls and messages.")
             handler.postDelayed(search, 6_500)
             return
@@ -245,12 +258,17 @@ internal class BleReceiver(
             }
 
             override fun onScanFailed(errorCode: Int) {
-                handler.post { if (scan === this) retry("Bluetooth scan failed. Trying again.") }
+                handler.post {
+                    if (scan !== this) return@post
+                    ConnectionCheck.signal(LinkStage.DISCOVERY, LinkIssue.SCAN_FAILED, errorCode)
+                    retry("Bluetooth scan failed. Trying again.")
+                }
             }
         }
         scanner = current
         scan = callback
         lastScan = SystemClock.elapsedRealtime()
+        ConnectionCheck.signal(LinkStage.DISCOVERY)
         status("Looking for the sending phone…")
         guarded {
             current.startScan(
@@ -271,6 +289,7 @@ internal class BleReceiver(
 
     private fun connect(device: BluetoothDevice) {
         stopScan()
+        ConnectionCheck.signal(LinkStage.GATT)
         status("Connecting to the sending phone…")
         guarded {
             peer = checkNotNull(device.connectGatt(context, false, callbacks, BluetoothDevice.TRANSPORT_LE))
@@ -282,6 +301,13 @@ internal class BleReceiver(
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) = dispatch(gatt) {
             testLog()?.add("BLE connection callback: state=$newState status=$status")
             if (status != BluetoothGatt.GATT_SUCCESS || newState == BluetoothProfile.STATE_DISCONNECTED) {
+                val stage = when {
+                    ready -> LinkStage.ROUND_TRIP
+                    hello != null || session != null -> LinkStage.AUTHENTICATION
+                    discovering -> LinkStage.SERVICES
+                    else -> LinkStage.GATT
+                }
+                ConnectionCheck.signal(stage, if (stage == LinkStage.GATT) LinkIssue.GATT_FAILED else LinkIssue.LINK_LOST, status)
                 retry("Bluetooth disconnected. Reconnecting…")
             } else if (newState == BluetoothProfile.STATE_CONNECTED) {
                 setCallPriority(true)
@@ -304,9 +330,14 @@ internal class BleReceiver(
         }
 
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) = dispatch(gatt) {
-            check(status == BluetoothGatt.GATT_SUCCESS)
-            val service = checkNotNull(gatt.getService(Wire.service))
-            rx = checkNotNull(service.getCharacteristic(Wire.receive))
+            val service = gatt.getService(Wire.service)
+            val input = service?.getCharacteristic(Wire.receive)
+            if (status != BluetoothGatt.GATT_SUCCESS || service == null || input == null) {
+                ConnectionCheck.signal(LinkStage.SERVICES, LinkIssue.SERVICES_FAILED, status.takeIf { it != BluetoothGatt.GATT_SUCCESS })
+                retry("Could not establish a secure Bluetooth link. Check the pairing code and try again.")
+                return@dispatch
+            }
+            rx = input
             usesReceiverKeys = service.getCharacteristic(Wire.receiverKeys) != null
             val skipAudio = gatt.device == skipAudioOnce
             if (skipAudio) skipAudioOnce = null
@@ -322,7 +353,12 @@ internal class BleReceiver(
                 if (subscribed) audioRx = gatt.getService(Wire.service)?.getCharacteristic(Wire.audioIn)
                 if (ready) pump() else if (subscribed) subscribeControl(gatt) else subscribeAudioThenControl(gatt)
             } else {
-                check(status == BluetoothGatt.GATT_SUCCESS && descriptor.characteristic.uuid == Wire.transmit)
+                if (status != BluetoothGatt.GATT_SUCCESS || descriptor.characteristic.uuid != Wire.transmit) {
+                    ConnectionCheck.signal(LinkStage.SERVICES, LinkIssue.SERVICES_FAILED, status.takeIf { it != BluetoothGatt.GATT_SUCCESS })
+                    retry("Could not establish a secure Bluetooth link. Check the pairing code and try again.")
+                    return@dispatch
+                }
+                ConnectionCheck.signal(LinkStage.AUTHENTICATION)
                 this@BleReceiver.status("Securing the Bluetooth link…")
                 val handshake = Wire.CentralHello()
                 hello = handshake
@@ -396,6 +432,7 @@ internal class BleReceiver(
 
     private fun discover(gatt: BluetoothGatt) {
         if (discovering) return
+        ConnectionCheck.signal(LinkStage.SERVICES)
         discovering = true
         check(gatt.discoverServices())
     }
@@ -514,6 +551,7 @@ internal class BleReceiver(
             // A verified sender can reconnect immediately inside the call recovery window.
             tried.remove(peer?.device?.address)
             ready = true
+            ConnectionCheck.signal(LinkStage.ROUND_TRIP)
             pump()
         }
         val log = testLog()
@@ -578,6 +616,10 @@ internal class BleReceiver(
         action()
         true
     } catch (error: Exception) {
+        if (hello != null || session != null) {
+            ConnectionCheck.signal(if (ready) LinkStage.ROUND_TRIP else LinkStage.AUTHENTICATION,
+                if (ready) LinkIssue.LINK_LOST else LinkIssue.AUTH_FAILED)
+        }
         retry("Could not establish a secure Bluetooth link. Check the pairing code and try again.", error.javaClass.simpleName)
         false
     }

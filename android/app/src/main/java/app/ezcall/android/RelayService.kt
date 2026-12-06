@@ -1311,6 +1311,7 @@ internal class RelayService : Service() {
                     RelayState.set(RelayState.current.copy(tested = true))
                 }
             }
+            "pong" -> ConnectionCheck.reply(id)
             "network_set" -> {
                 val setting = SenderNetwork.fromField(message.opt("setting") as? String)
                 val enabled = message.opt("enabled") as? Boolean
@@ -2725,6 +2726,18 @@ internal class RelayService : Service() {
         const val ACTION_ADD_RECEIVER = "app.ezcall.android.ADD_RECEIVER"
         const val NOTIFICATION_CHANNEL = "relay"
         private var instance: RelayService? = null
+
+        fun connectionTestPing(id: String): Boolean {
+            val transport = instance?.transport ?: return false
+            val receiver = transport.links().firstOrNull() ?: return false
+            val sent = transport.sendTo(receiver.id, PhoneData.packet("ping", id))
+            if (!sent) ConnectionCheck.signal(LinkStage.ROUND_TRIP, LinkIssue.SEND_FAILED)
+            return sent
+        }
+
+        fun retryConnectionTest() {
+            if (!RelayState.current.connected) instance?.listen()
+        }
 
         fun notifySmsSchedules() {
             instance?.let { service ->

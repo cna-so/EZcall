@@ -2030,9 +2030,32 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addConnectionReport(panel: LinearLayout) {
+        panel.addView(settingsGroup(settingsRow(R.drawable.ic_bluetooth, getString(R.string.ez_link_check_title),
+            ConnectionCheck.detail(this) ?: getString(R.string.ez_link_check_hint),
+            enabled = !ConnectionCheck.running, action = ::testConnection)), space(top = 16))
+        ConnectionCheck.report()?.let { report ->
+            panel.addView(textButton(getString(R.string.ez_link_check_send)) { confirmConnectionTestReport(report) },
+                space(top = 8))
+        }
         panel.addView(settingsGroup(settingsRow(R.drawable.ic_sender_audio_report, getString(R.string.s_connection_report),
             getString(R.string.s_redesign_report_privacy),
             enabled = !connectionReporting, action = ::sendConnectionReport)), space(top = 16))
+    }
+
+    private fun testConnection() {
+        val nearby = RelayService.hasBluetoothPermissions(this)
+        val bluetooth = getSystemService(BluetoothManager::class.java).adapter
+        val receivers = PairedReceivers(this).records()
+        val blocked = when {
+            !nearby -> LinkIssue.PERMISSION_DENIED
+            bluetooth?.isEnabled != true -> LinkIssue.BLUETOOTH_OFF
+            receivers.isEmpty() -> LinkIssue.NOT_PAIRED
+            receivers.all { it.paused } -> LinkIssue.PAUSED
+            !RelayState.current.running -> LinkIssue.RELAY_OFF
+            else -> null
+        }
+        ConnectionCheck.start(applicationContext, "sender", nearby, blocked, RelayService.Companion::connectionTestPing,
+            RelayService.Companion::retryConnectionTest) { RelayState.listener?.invoke(RelayState.current) }
     }
 
     private fun sendConnectionReport() {

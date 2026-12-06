@@ -230,6 +230,12 @@ internal class Peripheral(
                         }.getOrDefault(false)) return@post
                     disconnecting.remove(device)
                     val connection = peers[device] ?: return@post
+                    val stage = when {
+                        connection.ready -> LinkStage.ROUND_TRIP
+                        connection.controlStarted -> LinkStage.AUTHENTICATION
+                        else -> LinkStage.GATT
+                    }
+                    ConnectionCheck.signal(stage, if (stage == LinkStage.GATT) LinkIssue.GATT_FAILED else LinkIssue.LINK_LOST, status)
                     trace("Gatt closed by stack, status=$status")
                     testLog()?.add("BLE disconnected: status=$status")
                     connection.endReason = "Gatt closed by stack, status=$status"
@@ -311,6 +317,7 @@ internal class Peripheral(
                     connection.subscribed = enabled
                     trace("Gatt subscription enabled=$enabled")
                     if (enabled && !connection.controlStarted) {
+                        ConnectionCheck.signal(LinkStage.AUTHENTICATION)
                         connection.controlStarted = true
                         handler.removeCallbacks(connection.setupDeadline)
                         handler.postDelayed(connection.setupDeadline, HANDSHAKE_TIMEOUT_MS)
@@ -365,6 +372,7 @@ internal class Peripheral(
                         receiveFrame(connection, body, callbackAt)
                     }
                 } catch (error: Exception) {
+                    if (!connection.ready) ConnectionCheck.signal(LinkStage.AUTHENTICATION, LinkIssue.AUTH_FAILED)
                     disconnect(connection, "Incoming frame failed: ${error.javaClass.simpleName}")
                 }
             }
@@ -709,6 +717,7 @@ internal class Peripheral(
     }
 
     private fun adopt(device: BluetoothDevice, how: String): Peer {
+        ConnectionCheck.signal(LinkStage.GATT)
         val connection = Peer(device, initialLinkMtu(linkMtu[device], savedMtu(device), device in carriedLinks))
         peers[device] = connection
         trace("$how, link MTU=${connection.mtu}")
@@ -730,6 +739,7 @@ internal class Peripheral(
     private fun savedMtu(device: BluetoothDevice) = mtuStore.getInt(device.address, 0).takeIf { it in 23..517 }
 
     private fun handshakeTimedOut(connection: Peer) {
+        ConnectionCheck.signal(LinkStage.AUTHENTICATION, LinkIssue.TIMEOUT)
         journal(ConnectionJournal.Code.BLE_HANDSHAKE_TIMEOUT,
             "subscribed=${connection.subscribed}, hello=${connection.session != null}")
         disconnect(connection, "Handshake timed out, subscribed=${connection.subscribed}, hello=${connection.session != null}")
@@ -743,6 +753,7 @@ internal class Peripheral(
                     if (advertisement !== this) return@post
                     handler.removeCallbacks(discoveryDeadline)
                     onAdvertising()
+                    if (peers.isEmpty()) ConnectionCheck.signal(LinkStage.DISCOVERY)
                 }
             }
 
@@ -750,6 +761,7 @@ internal class Peripheral(
                 handler.post {
                     if (advertisement !== this) return@post
                     advertisement = null
+                    if (peers.isEmpty()) ConnectionCheck.signal(LinkStage.DISCOVERY, LinkIssue.SCAN_FAILED, errorCode)
                     journal(if (errorCode == ADVERTISE_FAILED_FEATURE_UNSUPPORTED) ConnectionJournal.Code.BLE_UNSUPPORTED
                         else ConnectionJournal.Code.BLE_ADVERTISE_FAILED, "error=$errorCode")
                     if (errorCode == ADVERTISE_FAILED_FEATURE_UNSUPPORTED) {

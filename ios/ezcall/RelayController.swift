@@ -12,6 +12,70 @@ import PushKit
 import UIKit
 import UserNotifications
 
+enum ConnectionTestStage: String, CaseIterable {
+    case prerequisites, discovery, gatt, services, authentication, roundTrip = "round_trip"
+
+    var title: String {
+        switch self {
+        case .prerequisites: "Phone settings"
+        case .discovery: "Bluetooth discovery"
+        case .gatt: "Bluetooth connection"
+        case .services: "Bluetooth service"
+        case .authentication: "Secure pairing"
+        case .roundTrip: "Test message"
+        }
+    }
+}
+
+enum ConnectionTestIssue: String {
+    case bluetoothOff = "bluetooth_off", permissionDenied = "permission_denied", notPaired = "not_paired", paused
+    case gattFailed = "gatt_failed", servicesFailed = "services_failed", authFailed = "auth_failed"
+    case linkLost = "link_lost", timeout
+
+    var title: String {
+        switch self {
+        case .bluetoothOff: "Bluetooth is off"
+        case .permissionDenied: "Bluetooth permission is missing"
+        case .notPaired: "No phone is paired"
+        case .paused: "The connection is paused"
+        case .gattFailed: "Bluetooth could not connect"
+        case .servicesFailed: "The Bluetooth service did not respond"
+        case .authFailed: "Secure pairing failed"
+        case .linkLost: "The Bluetooth link dropped"
+        case .timeout: "Timed out"
+        }
+    }
+}
+
+struct ConnectionTestAttempt {
+    let stage: ConnectionTestStage
+    let issue: ConnectionTestIssue?
+    let code: Int?
+    let elapsedMs: Int
+    let milestones: [ConnectionTestStage]
+
+    func summary(number: Int) -> String {
+        let result = ezText(issue?.title ?? "Connection test passed.")
+        let detail = code.map { "\(result) (\($0))" } ?? result
+        return ezText("Attempt %lld · %@: %@ (%lld ms)", Int64(number), ezText(stage.title), detail, Int64(elapsedMs))
+    }
+
+    var report: [String: Any] {
+        var fields: [String: Any] = ["stage": stage.rawValue, "elapsed_ms": elapsedMs,
+                                    "milestones": milestones.map(\.rawValue)]
+        fields["error"] = issue?.rawValue
+        fields["status"] = code
+        return fields
+    }
+}
+
+private final class ConnectionTestUpload: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 @MainActor
 final class RelayController: NSObject, ObservableObject {
     static let shared = RelayController()
@@ -305,7 +369,12 @@ final class RelayController: NSObject, ObservableObject {
     @Published private(set) var phoneCall: PhoneCall?
     @Published private(set) var activeCall: RelayCall?
     @Published private(set) var feedback: String?
-    @Published private(set) var testResult: String?
+    @Published private(set) var connectionTestAttempts: [ConnectionTestAttempt] = []
+    @Published private(set) var connectionTestStage = ConnectionTestStage.discovery
+    var testResult: String? {
+        guard !testing else { return nil }
+        return connectionTestAttempts.last?.summary(number: connectionTestAttempts.count)
+    }
     @Published private(set) var syncResult: String?
     @Published private(set) var lastSyncedAt: Date?
     @Published private(set) var testing = false
@@ -417,6 +486,10 @@ final class RelayController: NSObject, ObservableObject {
     private var rejected = [UUID: Date]()
     private var ping: (id: String, started: TimeInterval)?
     private var testDeadline: Timer?
+    private var testStarted: TimeInterval = 0
+    private var testMilestones: [ConnectionTestStage] = []
+    private var testFailure: (ConnectionTestStage, ConnectionTestIssue, Int?)?
+    private var testProfile: [String: Any] = [:]
     private var pendingNetworkID: String?
     private var phoneToolCommand: PhoneToolsCommand?
     @Published var phoneToolDestination: PhoneToolDestination?
@@ -891,7 +964,12 @@ final class RelayController: NSObject, ObservableObject {
             notifications.removeAllDeliveredNotifications()
             status = .unlinked
             feedback = nil
-            testResult = nil
+            testDeadline?.invalidate()
+            testDeadline = nil
+            testing = false
+            ping = nil
+            connectionTestAttempts = []
+            testProfile = [:]
             syncResult = nil
             lastSyncedAt = nil
             UserDefaults.standard.removeObject(forKey: lastSyncPreference)
@@ -910,16 +988,115 @@ final class RelayController: NSObject, ObservableObject {
     }
 
     func testConnection() {
-        guard status == .connected, !testing else { return }
+        guard !testing else { return }
+        connectionTestAttempts = []
+        testProfile = connectionTestProfile()
         testing = true
-        testResult = nil
-        let id = UUID().uuidString
-        ping = (id, ProcessInfo.processInfo.systemUptime)
-        send(type: "ping", id: id)
-        guard testing else { return }
-        testDeadline = after(10) { relay in
-            relay.finishTest("Android didn’t respond. Move the phones closer and try again.")
+        beginConnectionTestAttempt()
+        let blocked: ConnectionTestIssue? = switch status {
+        case .unlinked: .notPaired
+        case .paused: .paused
+        case .denied: .permissionDenied
+        case .bluetoothOff: .bluetoothOff
+        case .unsupported: .gattFailed
+        default: nil
         }
+        if let blocked {
+            finishConnectionTestAttempt(stage: .prerequisites, issue: blocked, retry: false)
+            return
+        }
+        if status != .connected { prepareBluetooth() }
+        pollConnectionTest()
+    }
+
+    private func beginConnectionTestAttempt() {
+        testStarted = ProcessInfo.processInfo.systemUptime
+        testMilestones = [connectionTestStage]
+        testFailure = nil
+        ping = nil
+    }
+
+    private func recordConnectionTest(_ stage: ConnectionTestStage, issue: ConnectionTestIssue? = nil, error: Error? = nil) {
+        if stage != connectionTestStage { connectionTestStage = stage }
+        guard testing else { return }
+        if !testMilestones.contains(stage) { testMilestones.append(stage) }
+        if issue == nil, let failed = testFailure?.0,
+           let previous = ConnectionTestStage.allCases.firstIndex(of: failed),
+           let current = ConnectionTestStage.allCases.firstIndex(of: stage), previous < current {
+            testFailure = nil
+        }
+        if let issue {
+            let bluetoothError = (error as NSError?).flatMap {
+                ["CBErrorDomain", "CBATTErrorDomain"].contains($0.domain) && (0...65_535).contains($0.code) ? $0.code : nil
+            }
+            testFailure = (stage, issue, bluetoothError)
+        }
+    }
+
+    private func pollConnectionTest() {
+        guard testing else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if status == .connected && ping == nil {
+            let id = UUID().uuidString
+            ping = (id, now)
+            testFailure = nil
+            recordConnectionTest(.roundTrip)
+            send(type: "ping", id: id)
+        }
+        let limit: TimeInterval = ping == nil ? 16 : 6
+        if now - (ping?.started ?? testStarted) >= limit {
+            let cause = testFailure ?? (ping == nil ? connectionTestStage : .roundTrip, .timeout, nil)
+            finishConnectionTestAttempt(stage: cause.0, issue: cause.1, code: cause.2, retry: connectionTestAttempts.isEmpty)
+        } else {
+            testDeadline = after(0.25) { $0.pollConnectionTest() }
+        }
+    }
+
+    private func finishConnectionTestAttempt(stage: ConnectionTestStage, issue: ConnectionTestIssue? = nil,
+                                             code: Int? = nil, retry: Bool = false) {
+        testDeadline?.invalidate()
+        testDeadline = nil
+        ping = nil
+        let duration = (ProcessInfo.processInfo.systemUptime - testStarted) * 1_000
+        if !testMilestones.contains(stage) { testMilestones.append(stage) }
+        connectionTestAttempts.append(ConnectionTestAttempt(stage: stage, issue: issue, code: code,
+            elapsedMs: Int(min(max(duration, 0), 120_000)), milestones: testMilestones))
+        if retry {
+            beginConnectionTestAttempt()
+            if status.inProgress && activeCall == nil && !calls.audioActive { reconnectAndroid() }
+            pollConnectionTest()
+        } else {
+            testing = false
+        }
+    }
+
+    private func connectionTestProfile() -> [String: Any] {
+        var device = utsname()
+        uname(&device)
+        let model = withUnsafeBytes(of: device.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        return ["role": "iphone_receiver", "model": model, "os": UIDevice.current.systemVersion,
+                "app": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
+                "bluetooth_on": manager?.state == .poweredOn, "nearby_permission": CBManager.authorization == .allowedAlways,
+                "power_save": ProcessInfo.processInfo.isLowPowerModeEnabled,
+                "background_restricted": UIApplication.shared.backgroundRefreshStatus != .available]
+    }
+
+    func connectionTestReport() -> Data? {
+        guard !testing, !connectionTestAttempts.isEmpty else { return nil }
+        return try? JSONSerialization.data(withJSONObject: ["schema": 2, "test": testProfile,
+                                                            "attempts": connectionTestAttempts.map(\.report)])
+    }
+
+    func uploadConnectionTestReport(_ data: Data) async -> Bool {
+        guard let url = URL(string: "https://ezcall-push.chbkn.dev/v1/reports") else { return false }
+        var request = URLRequest(url: url, timeoutInterval: 12)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = data
+        do {
+            let (_, response) = try await URLSession.shared.data(for: request, delegate: ConnectionTestUpload())
+            return (response as? HTTPURLResponse)?.statusCode == 204
+        } catch { return false }
     }
 
     var canSync: Bool {
@@ -1900,6 +2077,7 @@ final class RelayController: NSObject, ObservableObject {
     private func scanForRelay(using manager: CBCentralManager) {
         // The Android advertiser can change address while the pairing secret stays valid.
         guard !manager.isScanning else { return }
+        if peripheral == nil { recordConnectionTest(.discovery) }
         let revisitRejectedPeers = rejected.values.contains { $0 > Date() }
         manager.scanForPeripherals(withServices: [service],
                                    options: revisitRejectedPeers ? [CBCentralManagerScanOptionAllowDuplicatesKey: true] : nil)
@@ -1911,6 +2089,7 @@ final class RelayController: NSObject, ObservableObject {
         peripheral = candidate
         candidate.delegate = self
         status = .connecting
+        recordConnectionTest(.gatt)
         if candidate.state == .connected {
             beginDiscovery(candidate)
             return
@@ -1931,6 +2110,7 @@ final class RelayController: NSObject, ObservableObject {
 
     private func beginDiscovery(_ candidate: CBPeripheral) {
         guard !discoveringRelay else { return }
+        recordConnectionTest(.services)
         discoveringRelay = true
         discoveryRetries = 0
         manager?.stopScan()
@@ -1959,7 +2139,10 @@ final class RelayController: NSObject, ObservableObject {
 
     private func armHandshakeDeadline(_ seconds: TimeInterval, _ message: String) {
         handshakeDeadline?.invalidate()
-        handshakeDeadline = after(seconds) { $0.dropPeer(message) }
+        handshakeDeadline = after(seconds) { relay in
+            relay.recordConnectionTest(relay.connectionTestStage, issue: .timeout)
+            relay.dropPeer(message)
+        }
     }
 
     private func stopBluetooth(allowCallRecovery: Bool = false) {
@@ -2060,7 +2243,7 @@ final class RelayController: NSObject, ObservableObject {
             }
         }
         audioMode = .off
-        if testing { finishTest("The Bluetooth link was interrupted.") }
+        if ping != nil && testFailure == nil { recordConnectionTest(.roundTrip, issue: .linkLost) }
         if syncing { finishSync("Sync was interrupted. Previous items were kept.") }
     }
 
@@ -2230,6 +2413,7 @@ final class RelayController: NSObject, ObservableObject {
     private func startHandshake() {
         guard handshake == .idle, writeChannel != nil, controlSubscribed else { return }
         status = .authenticating
+        recordConnectionTest(.authentication)
         armHandshakeDeadline(16, "Couldn’t verify the Bluetooth link. Keep the phones nearby.")
         let key = P256.KeyAgreement.PrivateKey()
         clientKey = key
@@ -2524,10 +2708,12 @@ final class RelayController: NSObject, ObservableObject {
         case "unpair":
             guard let id = header.id, UUID(uuidString: id) != nil else { throw WireError.malformed }
             forgetPhone(acknowledging: id)
+        case "ping":
+            guard let id = header.id, UUID(uuidString: id) != nil else { return }
+            send(type: "pong", id: id)
         case "pong":
             guard let ping, ping.id == header.id else { return }
-            let elapsed = (ProcessInfo.processInfo.systemUptime - ping.started) * 1_000
-            finishTest(ezText("Round-trip verified · %lld ms", Int64(max(1, Int(elapsed.rounded())))))
+            finishConnectionTestAttempt(stage: .roundTrip)
         case "sender_status":
             if let update = try? decoder.decode(SenderStatus.self, from: payload) {
                 senderStatus = update
@@ -3591,13 +3777,6 @@ final class RelayController: NSObject, ObservableObject {
         }
     }
 
-    private func finishTest(_ result: String) {
-        testDeadline?.invalidate()
-        testDeadline = nil
-        ping = nil
-        testing = false
-        testResult = result
-    }
 }
 
 extension RelayController: @preconcurrency PKPushRegistryDelegate {
@@ -3686,6 +3865,9 @@ extension RelayController: @preconcurrency CBCentralManagerDelegate, @preconcurr
             default: status = .waiting
             }
         @unknown default:
+            if status == .bluetoothOff { recordConnectionTest(.prerequisites, issue: .bluetoothOff) }
+            if status == .denied { recordConnectionTest(.prerequisites, issue: .permissionDenied) }
+            if status == .unsupported { recordConnectionTest(.prerequisites, issue: .gattFailed) }
             stopBluetooth()
             status = .unavailable
         }
@@ -3736,6 +3918,7 @@ extension RelayController: @preconcurrency CBCentralManagerDelegate, @preconcurr
         }
         guard !discoveringRelay, candidate.state != .connected else { return }
         peripheral = nil
+        recordConnectionTest(.gatt, issue: .gattFailed, error: error)
         clearSession()
         central.stopScan()
         retry(preferSavedPeer: false)
@@ -3761,6 +3944,7 @@ extension RelayController: @preconcurrency CBCentralManagerDelegate, @preconcurr
         }
         guard isReconnecting || candidate.state != .connected else { return }
         clearSession()
+        if testing { recordConnectionTest(connectionTestStage, issue: .linkLost, error: error) }
         if isReconnecting && shouldConnect {
             status = .connecting
             if candidate.state == .connected {
@@ -3786,6 +3970,7 @@ extension RelayController: @preconcurrency CBCentralManagerDelegate, @preconcurr
               status == .connecting, discoveringRelay, discoveredRelayService == nil else { return }
         guard error == nil, let match = candidate.services?.first(where: { $0.uuid == service }) else {
             if retryDiscovery(candidate) { return }
+            recordConnectionTest(.services, issue: .servicesFailed, error: error)
             dropPeer("Android’s Bluetooth service wasn’t available.")
             return
         }
@@ -3802,6 +3987,7 @@ extension RelayController: @preconcurrency CBCentralManagerDelegate, @preconcurr
               let output = found.characteristics?.first(where: { $0.uuid == tx && $0.properties.contains(.indicate) })
         else {
             if retryDiscovery(candidate, service: found) { return }
+            recordConnectionTest(.services, issue: .servicesFailed, error: error)
             dropPeer("Android’s Bluetooth service didn’t match ezcall.")
             return
         }
@@ -3836,6 +4022,7 @@ extension RelayController: @preconcurrency CBCentralManagerDelegate, @preconcurr
         }
         guard error == nil, characteristic.isNotifying else {
             dropPeer("Couldn’t subscribe to Android’s Bluetooth stream.")
+            recordConnectionTest(.services, issue: .servicesFailed, error: error)
             return
         }
         guard !controlSubscribed else { return }
@@ -3857,6 +4044,7 @@ extension RelayController: @preconcurrency CBCentralManagerDelegate, @preconcurr
         guard characteristic === controlOutput, handshake != .idle else { return }
         guard error == nil, let value = characteristic.value else {
             dropPeer("The Bluetooth stream was interrupted.")
+            recordConnectionTest(connectionTestStage, issue: .linkLost, error: error)
             return
         }
         do {
@@ -3866,6 +4054,7 @@ extension RelayController: @preconcurrency CBCentralManagerDelegate, @preconcurr
             }
         } catch {
             dropPeer("Couldn’t verify the secure link. Check the code on Android.", rejectDuringPairing: true)
+            if handshake != .authenticated { recordConnectionTest(.authentication, issue: .authFailed) }
         }
     }
 

@@ -12110,6 +12110,206 @@
         }
       }
     },
+    "Phone settings": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنظیمات گوشی"
+          }
+        }
+      }
+    },
+    "Bluetooth discovery": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جست‌وجوی بلوتوث"
+          }
+        }
+      }
+    },
+    "Bluetooth connection": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برقراری اتصال بلوتوث"
+          }
+        }
+      }
+    },
+    "Bluetooth service": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرویس بلوتوث"
+          }
+        }
+      }
+    },
+    "Secure pairing": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تأیید اتصال امن"
+          }
+        }
+      }
+    },
+    "Test message": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارسال و دریافت پیام آزمایشی"
+          }
+        }
+      }
+    },
+    "Bluetooth permission is missing": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مجوز بلوتوث داده نشده است"
+          }
+        }
+      }
+    },
+    "No phone is paired": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "گوشی دیگری جفت نشده است"
+          }
+        }
+      }
+    },
+    "The connection is paused": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتصال موقتاً متوقف است"
+          }
+        }
+      }
+    },
+    "Bluetooth could not connect": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتصال بلوتوث برقرار نشد"
+          }
+        }
+      }
+    },
+    "The Bluetooth service did not respond": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرویس بلوتوث پاسخ نداد"
+          }
+        }
+      }
+    },
+    "Secure pairing failed": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تأیید اتصال امن ناموفق بود"
+          }
+        }
+      }
+    },
+    "The Bluetooth link dropped": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتصال بلوتوث قطع شد"
+          }
+        }
+      }
+    },
+    "Timed out": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مهلت انتظار تمام شد"
+          }
+        }
+      }
+    },
+    "Attempt %lld · %@: %@ (%lld ms)": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تلاش %1$lld · %2$@: %3$@ (%4$lld میلی‌ثانیه)"
+          }
+        }
+      }
+    },
+    "Testing: %@": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال آزمایش: %@"
+          }
+        }
+      }
+    },
+    "Send test report": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارسال گزارش آزمایش"
+          }
+        }
+      }
+    },
+    "Send the phone model, app and system versions, Bluetooth and power settings, and test results to EZcall to improve connection reliability? The report contains no contacts, numbers, messages, Bluetooth addresses or pairing secrets.": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مدل گوشی، نسخهٔ برنامه و سیستم‌عامل، وضعیت بلوتوث و باتری و نتیجهٔ آزمایش برای بهبود اتصال به ایزی‌کال ارسال شوند؟ گزارش شامل مخاطبان، شماره‌ها، پیام‌ها، نشانی بلوتوث یا کلید جفت‌سازی نیست."
+          }
+        }
+      }
+    },
+    "Test report sent.": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "گزارش آزمایش ارسال شد."
+          }
+        }
+      }
+    },
+    "Could not send the test report. Please try again.": {
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "گزارش آزمایش ارسال نشد. دوباره تلاش کنید."
+          }
+        }
+      }
+    },
     "The sending phone could not send this SMS.": {
       "extractionState": "manual",
       "localizations": {

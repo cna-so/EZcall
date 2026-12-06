@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ez_link_check_title">آزمایش اتصال</string>
+    <string name="ez_link_check_hint">بلوتوث و اتصال امن به گوشی دیگر را بررسی کنید.</string>
+    <string name="ez_link_check_testing">در حال آزمایش: %1$s</string>
+    <string name="ez_link_check_attempt">تلاش %1$d · %2$s: %3$s (%4$d میلی‌ثانیه)</string>
+    <string name="ez_link_check_ready">تنظیمات گوشی</string>
+    <string name="ez_link_check_discovery">جست‌وجوی بلوتوث</string>
+    <string name="ez_link_check_gatt">برقراری اتصال بلوتوث</string>
+    <string name="ez_link_check_services">سرویس بلوتوث</string>
+    <string name="ez_link_check_auth">تأیید اتصال امن</string>
+    <string name="ez_link_check_round_trip">ارسال و دریافت پیام آزمایشی</string>
+    <string name="ez_link_check_bluetooth_off">بلوتوث خاموش است</string>
+    <string name="ez_link_check_permission">مجوز بلوتوث داده نشده است</string>
+    <string name="ez_link_check_not_paired">گوشی دیگری جفت نشده است</string>
+    <string name="ez_link_check_paused">اتصال موقتاً متوقف است</string>
+    <string name="ez_link_check_relay_off">سرویس اتصال متوقف است</string>
+    <string name="ez_link_check_location">موقعیت مکانی خاموش است</string>
+    <string name="ez_link_check_scan_failed">جست‌وجوی بلوتوث خطا داد</string>
+    <string name="ez_link_check_gatt_failed">اتصال بلوتوث برقرار نشد</string>
+    <string name="ez_link_check_services_failed">سرویس بلوتوث پاسخ نداد</string>
+    <string name="ez_link_check_auth_failed">تأیید اتصال امن ناموفق بود</string>
+    <string name="ez_link_check_link_lost">اتصال بلوتوث قطع شد</string>
+    <string name="ez_link_check_timeout">مهلت انتظار تمام شد</string>
+    <string name="ez_link_check_send_failed">پیام آزمایشی ارسال نشد</string>
+    <string name="ez_link_check_send">ارسال گزارش آزمایش</string>
+    <string name="ez_link_check_consent">مدل گوشی، نسخهٔ برنامه و سیستم‌عامل، وضعیت بلوتوث و باتری و نتیجهٔ آزمایش برای بهبود اتصال به ایزی‌کال ارسال شوند؟ گزارش شامل مخاطبان، شماره‌ها، پیام‌ها، نشانی بلوتوث یا کلید جفت‌سازی نیست.</string>
+    <string name="ez_link_check_sent">گزارش آزمایش ارسال شد.</string>
+    <string name="ez_link_check_failed">گزارش آزمایش ارسال نشد. دوباره تلاش کنید.</string>
+</resources>
