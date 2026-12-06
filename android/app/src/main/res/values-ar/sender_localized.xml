@@ -204,6 +204,8 @@
     <string name="s_remote_sms_delete_setup">أكمِل إعداد التصحيح اللاسلكي على هذا الهاتف أولًا.</string>
     <string name="s_remote_sms_delete_confirm">امنح EZcall إذن تعديل صندوق الرسائل عبر التصحيح اللاسلكي على هذا الهاتف. سيبقى تطبيق المراسلة الحالي محددًا.</string>
     <string name="s_remote_sms_delete_unavailable">لم يمنح Android إذن حذف الرسائل.</string>
-    <string name="s_connection_report_notice">يتضمن هذا التقرير تفاصيل تقنية عن هاتفك واتصالك. ولا يتضمن معلومات خاصة مثل أرقام الهواتف أو جهات الاتصال أو محتوى الرسائل أو صوت المكالمات. يستخدم EZcall هذا التقرير فقط لتحسين التطبيق.</string>
+    <string name="s_connection_report_notice">يرسل هذا التقرير تفاصيل تقنية عن هاتفك واتصالك إلى خادم EZcall. ولا يتضمن معلومات خاصة مثل أرقام الهواتف أو جهات الاتصال أو محتوى الرسائل أو صوت المكالمات. يستخدم EZcall هذا التقرير فقط لتحسين التطبيق.</string>
     <string name="s_connection_report_acknowledge">فهمت</string>
+    <string name="s_connection_report_sent">تم إرسال تقرير الاتصال.</string>
+    <string name="s_connection_report_send_failed">تعذّر إرسال تقرير الاتصال. تحقق من اتصال الإنترنت وحاول مرة أخرى.</string>
 </resources>

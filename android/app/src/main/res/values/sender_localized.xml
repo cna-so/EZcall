@@ -206,6 +206,8 @@
     <string name="s_remote_sms_delete_setup">Complete Wireless debugging setup on this phone first.</string>
     <string name="s_remote_sms_delete_confirm">Grant EZcall access to change the SMS inbox through this phone’s Wireless debugging setup. The current messaging app stays selected.</string>
     <string name="s_remote_sms_delete_unavailable">Android did not grant access to delete SMS.</string>
-    <string name="s_connection_report_notice">This report contains technical details about your phone and connection. It doesn’t include private information such as phone numbers, contacts, message contents or call audio. EZcall uses it only to improve the app.</string>
+    <string name="s_connection_report_notice">This report sends technical details about your phone and connection to the EZcall server. It doesn’t include private information such as phone numbers, contacts, message contents or call audio. EZcall uses it only to improve the app.</string>
     <string name="s_connection_report_acknowledge">Got it</string>
+    <string name="s_connection_report_sent">Connection report sent.</string>
+    <string name="s_connection_report_send_failed">Couldn’t send the connection report. Check your internet connection and try again.</string>
 </resources>

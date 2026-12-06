@@ -206,6 +206,8 @@
     <string name="s_remote_sms_delete_setup">ابتدا اشکال‌زدایی بی‌سیم را روی همین گوشی راه‌اندازی کنید.</string>
     <string name="s_remote_sms_delete_confirm">به EZcall از طریق اشکال‌زدایی بی‌سیم همین گوشی اجازهٔ تغییر صندوق پیامک بدهید. برنامهٔ پیام‌رسان پیش‌فرض عوض نمی‌شود.</string>
     <string name="s_remote_sms_delete_unavailable">اندروید اجازهٔ حذف پیامک را نداد.</string>
-    <string name="s_connection_report_notice">این گزارش شامل اطلاعات فنی گوشی و اتصال است. اطلاعات خصوصی مثل شمارهٔ تلفن، مخاطبان، متن پیام‌ها یا صدای تماس در آن نیست. ایزی‌کال از این گزارش فقط برای بهبود برنامه استفاده می‌کند.</string>
+    <string name="s_connection_report_notice">این گزارش اطلاعات فنی گوشی و اتصال را به سرور ایزی‌کال می‌فرستد. اطلاعات خصوصی مثل شمارهٔ تلفن، مخاطبان، متن پیام‌ها یا صدای تماس در آن نیست. ایزی‌کال از این گزارش فقط برای بهبود برنامه استفاده می‌کند.</string>
     <string name="s_connection_report_acknowledge">باشه قبوله</string>
+    <string name="s_connection_report_sent">گزارش اتصال ارسال شد.</string>
+    <string name="s_connection_report_send_failed">گزارش اتصال ارسال نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.</string>
 </resources>

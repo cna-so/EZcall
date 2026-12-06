@@ -83,15 +83,25 @@ internal object DeviceProfile {
         ))
     }
 
-    /** Text for the shared support report: the journal summary, recent events and the profile as JSON. */
-    fun reportSection(context: Context, component: String?): String {
+    /** The cloud report uses diagnostic fields and event codes without raw log lines or local timestamps. */
+    fun cloudReport(context: Context): ByteArray {
         val entries = ConnectionJournal.entries(context)
-        return buildString {
-            appendLine("Connection summary (schema $SCHEMA): " + json(summary(ConnectionJournal.summarize(entries))))
-            appendLine("Device profile: " + json(collect(context, component)))
-            appendLine("Recent connection events:")
-            entries.takeLast(40).forEach { appendLine(ConnectionJournal.encode(it).replace('\t', ' ')) }
-        }
+        val component = runCatching { CallAudio.Setup.diagnostics(context) }.getOrNull()
+        val relay = RelayState.current
+        val receivers = runCatching { PairedReceivers(context).records() }.getOrNull()
+        val journal = summary(ConnectionJournal.summarize(entries)) -
+            listOf("since", "drop_reasons", "audio_failures")
+        return json(linkedMapOf(
+            "schema" to SCHEMA,
+            "profile" to (collect(context, component, forUpload = true) + ("relay" to linkedMapOf(
+                "running" to relay.running, "connected" to relay.connected,
+                "waiting_for_bluetooth" to relay.waitingForBluetooth, "paired_receivers" to receivers?.size,
+                "paused_receivers" to receivers?.count { it.paused },
+                "nearby_permission" to RelayService.hasBluetoothPermissions(context)
+            ))),
+            "journal" to journal,
+            "recent_events" to entries.takeLast(40).map { it.code.name }
+        )).toByteArray(Charsets.UTF_8)
     }
 
     fun summary(summary: ConnectionJournal.Summary) = linkedMapOf(
@@ -107,7 +117,7 @@ internal object DeviceProfile {
     )
 
     @SuppressLint("MissingPermission")
-    fun collect(context: Context, component: String?): Map<String, Any?> {
+    fun collect(context: Context, component: String?, forUpload: Boolean = false): Map<String, Any?> {
         val pm = context.packageManager
         val info = runCatching { pm.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS) }.getOrNull()
         val adapter = runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter }.getOrNull()
@@ -126,15 +136,17 @@ internal object DeviceProfile {
         val method = runCatching { CallAudio.Setup.method(context)?.name }.getOrNull()
         val intercept = interceptable(component)
         val xiaomi = XiaomiBackground.applies()
+        val normalModeOnly = runCatching { CallAudio.Setup.normalCallMode(context) }.getOrNull()
+        val rememberedRoute = UplinkHealth.lastAutomaticRouteIsNormal(context)
 
-        return linkedMapOf(
+        return linkedMapOf<String, Any?>(
             "device" to linkedMapOf(
                 "manufacturer" to Build.MANUFACTURER, "brand" to Build.BRAND, "model" to Build.MODEL,
-                "device" to Build.DEVICE, "fingerprint" to Build.FINGERPRINT, "incremental" to Build.VERSION.INCREMENTAL,
+                "device" to Build.DEVICE, "incremental" to Build.VERSION.INCREMENTAL,
                 "sdk" to Build.VERSION.SDK_INT, "release" to Build.VERSION.RELEASE,
                 "security_patch" to Build.VERSION.SECURITY_PATCH,
                 "soc" to if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE
-            ),
+            ).apply { if (!forUpload) put("fingerprint", Build.FINGERPRINT) },
             "app" to linkedMapOf(
                 "version" to info?.versionName,
                 "version_code" to info?.let(PackageInfoCompat::getLongVersionCode)
@@ -156,14 +168,16 @@ internal object DeviceProfile {
             "call_audio" to linkedMapOf(
                 "pstn_audio_api" to supportsPstnCallAudio(), "handset_isolation_api" to supportsHandsetAudioIsolation(),
                 "method" to method, "enabled" to runCatching { CallAudio.Setup.enabled(context) }.getOrNull(),
-                "normal_mode_only" to runCatching { CallAudio.Setup.normalCallMode(context) }.getOrNull(),
+                "normal_mode_only" to normalModeOnly,
                 "root_available" to runCatching { CallAudio.Setup.offersRoot() }.getOrNull(),
                 "shizuku_running" to runCatching { Shizuku.pingBinder() }.getOrNull(),
                 "shizuku_supported" to runCatching { Shizuku.pingBinder() && ShizukuAudioLauncher.supported() }.getOrNull(),
                 "interceptable" to intercept,
-                "remembered_route" to when (UplinkHealth.lastAutomaticRouteIsNormal(context)) {
+                "remembered_route" to when (rememberedRoute) {
                     true -> "normal"; false -> "redirect"; null -> null
                 },
+                "next_route" to if (CallAudioRoute.initial("report", !supportsHandsetAudioIsolation() || normalModeOnly == true,
+                        null, Build.MODEL, Build.VERSION.INCREMENTAL, rememberedRoute).normal) "normal" else "redirect",
                 "uplink_confirmed_normal" to UplinkHealth.confirmed(context, redirect = false),
                 "uplink_confirmed_redirect" to UplinkHealth.confirmed(context, redirect = true),
                 "guided_tests" to RealCallAudioTest.Mode.entries.associate { it.name to UplinkHealth.heard(context, it)?.name }
@@ -174,15 +188,18 @@ internal object DeviceProfile {
                 "device_idle" to runCatching { power.isDeviceIdleMode }.getOrNull(),
                 "notifications_enabled" to notifications, "xiaomi_family" to xiaomi
             ),
-            "network" to linkedMapOf("wifi" to wifiConnected(context)),
-            "permissions" to info?.let { permissions(pm, it) },
-            "recent_exits" to recentExits(context, activity),
-            "verdict" to linkedMapOf(
-                "relay" to relaySupport(adapter != null, bluetoothOn, peripheral).toString(),
-                "call_audio" to callAudioSupport(Build.VERSION.SDK_INT, telephony, method, intercept).toString(),
-                "background_risks" to backgroundRisks(ignoring, restricted, bucket, xiaomi, notifications)
-            )
-        )
+            "network" to linkedMapOf("wifi" to wifiConnected(context))
+        ).apply {
+            if (!forUpload) {
+                put("permissions", info?.let { permissions(pm, it) })
+                put("recent_exits", recentExits(context, activity))
+                put("verdict", linkedMapOf(
+                    "relay" to relaySupport(adapter != null, bluetoothOn, peripheral).toString(),
+                    "call_audio" to callAudioSupport(Build.VERSION.SDK_INT, telephony, method, intercept).toString(),
+                    "background_risks" to backgroundRisks(ignoring, restricted, bucket, xiaomi, notifications)
+                ))
+            }
+        }
     }
 
     private fun simState(state: Int) = when (state) {

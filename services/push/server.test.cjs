@@ -7,21 +7,26 @@ const {DatabaseSync} = require('node:sqlite');
 const {test} = require('node:test');
 const {pushServer} = require('./server.cjs');
 
-async function fixture(t, deliver, database = new DatabaseSync(':memory:'), auth = randomBytes(32).toString('hex')) {
+async function fixture(t, deliver, database = new DatabaseSync(':memory:'), auth = randomBytes(32).toString('hex'), reportReadToken) {
     const now = 1_800_000_000_000;
-    const server = pushServer(database, deliver, () => now);
+    let time = now;
+    const readKeyHash = reportReadToken && createHash('sha256').update(reportReadToken).digest('hex');
+    const server = pushServer(database, deliver, () => time, readKeyHash);
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     t.after(async () => {
         await new Promise(resolve => server.close(resolve));
         database.close();
     });
-    const post = async (path, body, bearer = auth) => (await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+    const request = (path, options) => fetch(`http://127.0.0.1:${server.address().port}${path}`, options);
+    const post = async (path, body, bearer = auth) => (await request(path, {
         method: 'POST', headers: {authorization: `Bearer ${bearer}`}, body: JSON.stringify(body),
     })).status;
     return {
         register: (token, revoke = false, bearer) => post('/v1/device', {token, revoke}, bearer),
         ring: (call = randomUUID()) => post('/v1/ring', {call, at: now, proof: 'a'.repeat(64)}),
+        request,
+        advance: ms => { time += ms; },
         token: randomBytes(32).toString('hex'),
         now,
     };
@@ -40,6 +45,31 @@ test('only an accepted delivery returns success for the same ring', async t => {
     assert.equal(await client.ring(accepted), 204);
     assert.equal(await client.ring(accepted), 204);
     assert.equal(sends, 2);
+});
+
+test('reports enforce their schema, protect reads and expire', async t => {
+    const token = randomBytes(32).toString('hex');
+    const client = await fixture(t, () => assert.fail('Unexpected call delivery'), undefined, undefined, token);
+    const report = {schema: 1, profile: {device: {model: 'Test Phone', sdk: 36},
+        power: {background_restricted: false}, telephony: {sim_state: 'ready'}},
+        journal: {events: 1}, recent_events: ['RELAY_START']};
+    const send = body => client.request('/v1/reports', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
+    });
+    const read = auth => client.request('/v1/reports', {headers: {Authorization: `Bearer ${auth}`}});
+
+    assert.equal((await send({...report, phone_number: 'test'})).status, 400);
+    assert.equal((await send({...report, recent_events: ['arbitrary message']})).status, 400);
+    assert.equal((await send({...report, padding: 'x'.repeat(16_384)})).status, 413);
+    assert.equal((await send(report)).status, 204);
+    assert.equal((await client.request('/v1/reports')).status, 401);
+    assert.equal((await read(client.token)).status, 401);
+    const response = await read(token);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await response.json(), {reports: [{id: 1, received: client.now, report}], next_before: null});
+
+    client.advance(30 * 24 * 60 * 60_000);
+    assert.deepEqual(await (await read(token)).json(), {reports: [], next_before: null});
 });
 
 test('a token at its route limit may renew or release an existing route', async t => {

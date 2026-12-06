@@ -201,6 +201,8 @@
     <string name="s_remote_sms_delete_setup">Configurez d’abord le débogage sans fil sur ce téléphone.</string>
     <string name="s_remote_sms_delete_confirm">Autorisez EZcall à modifier les SMS via le débogage sans fil de ce téléphone. L’application de messagerie actuelle reste sélectionnée.</string>
     <string name="s_remote_sms_delete_unavailable">Android n’a pas autorisé la suppression des SMS.</string>
-    <string name="s_connection_report_notice">Ce rapport contient des informations techniques sur votre téléphone et votre connexion. Il ne contient pas de données privées telles que des numéros de téléphone, des contacts, le contenu des messages ou le son des appels. EZcall l’utilise uniquement pour améliorer l’application.</string>
+    <string name="s_connection_report_notice">Ce rapport envoie des informations techniques sur votre téléphone et votre connexion au serveur EZcall. Il ne contient pas de données privées telles que des numéros de téléphone, des contacts, le contenu des messages ou le son des appels. EZcall l’utilise uniquement pour améliorer l’application.</string>
     <string name="s_connection_report_acknowledge">Compris</string>
+    <string name="s_connection_report_sent">Rapport de connexion envoyé.</string>
+    <string name="s_connection_report_send_failed">Impossible d’envoyer le rapport de connexion. Vérifiez votre connexion Internet et réessayez.</string>
 </resources>

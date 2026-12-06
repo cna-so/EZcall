@@ -53,11 +53,11 @@ The sender’s **Test report** shows the outgoing test tone and the microphone a
 
 ### Device profile and connection journal
 
-Sender keeps a journal of connection and call audio events on the phone: relay starts and unclean restarts, Bluetooth links authenticated, dropped or timed out, Bluetooth server restarts, and call audio offers, active routes, failures, route switches and uplink checks. Each event has a fixed code and a short developer-written detail. The journal holds no Bluetooth addresses, phone numbers, contacts or message text, keeps the latest 400 events and never leaves the phone unless the user shares a report.
+Sender keeps a journal of connection and call audio events on the phone: relay starts and unclean restarts, Bluetooth links authenticated, dropped or timed out, Bluetooth server restarts, and call audio offers, active routes, failures, route switches and uplink checks. Each event has a fixed code and a short developer-written detail. Sender keeps the latest 400 events and includes only counts and recent event codes when the user sends a report.
 
-**Connection → Send connection report** shares the relay and sharing state, a journal summary, with links dropped per connected hour and the main drop and audio failure reasons, the recent events, and a device profile. The profile records the Android build, Bluetooth LE capabilities, SIM state, call audio setup, firmware audio support, battery and background restrictions, dangerous permissions, Android's recent exit reasons for the app, and a verdict for the relay, call audio and background risks. The call audio details and the component’s recent log follow.
+**Connection → Send connection report** sends a report to the EZcall server for compatibility analysis. The first upload starts after the user accepts the notice. The report includes the device model and Android build version, Bluetooth LE capabilities, SIM state, relay status, call audio setup and test results, battery and background restrictions, and a summary of connection events. The server keeps reports for 30 days.
 
-On a test device or a cloud test lab with ADB, print the same report as JSON without a call or a paired receiver:
+On a test device or a cloud test lab with ADB, print the local diagnostic profile and journal as JSON without a call or a paired receiver:
 
 ```powershell
 adb shell am broadcast -a app.ezcall.android.PROBE -n app.ezcall.android/.ProbeReceiver
@@ -117,7 +117,7 @@ On Android 13, EasyCall uses Telecom’s normal call mode and leaves the Sender�
 
 Open **Audio → Start test → Test a real call** to try Redirect and Normal call mode with a third phone. Call the Sender’s SIM from the third phone and answer on the paired Receiver, or dial the third phone from ezcall on the Receiver. Keep the Sender out of earshot and take turns speaking on the Receiver and the third phone. Hang up and return to the test to report which sides heard clearly. The report records which mode carried audio in both directions on this Android build. After updating the Sender, run USB audio setup again if USB was used to start the previous audio component.
 
-For call audio problems, use **Connection → Send connection report**. Its call audio section has the setup method, the route the next call will try first, the last check result and the component’s recent log. It contains no numbers, contacts or messages.
+For call audio problems, use **Connection → Send connection report**. Its call audio section has the setup method, the route the next call will try first, and the guided test results.
 
 Enable **Floating call button** in the sender’s **Settings → Call audio** and allow ezcall to display over other apps. Tap **Use audio on this phone** while the call is ringing or using the receiver. The receiver closes its call screen and the SIM call continues on Android. The same action is available in the sender’s relay notification.
 

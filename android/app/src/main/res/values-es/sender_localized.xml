@@ -201,6 +201,8 @@
     <string name="s_remote_sms_delete_setup">Completa primero la configuración de depuración inalámbrica en este teléfono.</string>
     <string name="s_remote_sms_delete_confirm">Permite a EZcall modificar la bandeja de SMS mediante la depuración inalámbrica de este teléfono. Se conservará la aplicación de mensajes actual.</string>
     <string name="s_remote_sms_delete_unavailable">Android no permitió eliminar SMS.</string>
-    <string name="s_connection_report_notice">Este informe contiene datos técnicos sobre tu teléfono y la conexión. No incluye información privada como números de teléfono, contactos, contenido de mensajes ni audio de llamadas. EZcall lo usa solo para mejorar la aplicación.</string>
+    <string name="s_connection_report_notice">Este informe envía datos técnicos sobre tu teléfono y la conexión al servidor de EZcall. No incluye información privada como números de teléfono, contactos, contenido de mensajes ni audio de llamadas. EZcall lo usa solo para mejorar la aplicación.</string>
     <string name="s_connection_report_acknowledge">Entendido</string>
+    <string name="s_connection_report_sent">Informe de conexión enviado.</string>
+    <string name="s_connection_report_send_failed">No se pudo enviar el informe de conexión. Comprueba tu conexión a internet e inténtalo de nuevo.</string>
 </resources>

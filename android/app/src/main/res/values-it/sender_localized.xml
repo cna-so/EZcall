@@ -201,6 +201,8 @@
     <string name="s_remote_sms_delete_setup">Completa prima la configurazione del debug wireless su questo telefono.</string>
     <string name="s_remote_sms_delete_confirm">Consenti a EZcall di modificare gli SMS tramite il debug wireless di questo telefono. L’app di messaggistica attuale resta selezionata.</string>
     <string name="s_remote_sms_delete_unavailable">Android non ha consentito di eliminare gli SMS.</string>
-    <string name="s_connection_report_notice">Questo report contiene dati tecnici sul telefono e sulla connessione. Non include informazioni private come numeri di telefono, contatti, contenuto dei messaggi o audio delle chiamate. EZcall lo usa solo per migliorare l’app.</string>
+    <string name="s_connection_report_notice">Questo report invia dati tecnici sul telefono e sulla connessione al server di EZcall. Non include informazioni private come numeri di telefono, contatti, contenuto dei messaggi o audio delle chiamate. EZcall lo usa solo per migliorare l’app.</string>
     <string name="s_connection_report_acknowledge">Ho capito</string>
+    <string name="s_connection_report_sent">Report di connessione inviato.</string>
+    <string name="s_connection_report_send_failed">Impossibile inviare il report di connessione. Controlla la connessione a Internet e riprova.</string>
 </resources>

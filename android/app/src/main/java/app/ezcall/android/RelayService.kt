@@ -54,6 +54,8 @@ internal data class RelayState(
     val pairingExpiresAt: Long? = null,
     val receivers: List<ReceiverDevice> = emptyList()
 ) {
+    val waitingForBluetooth get() = detail == "Waiting for Bluetooth to turn on."
+
     companion object {
         var current = RelayState()
             private set

@@ -200,6 +200,8 @@
     <string name="s_remote_sms_delete_setup">Önce bu telefonda kablosuz hata ayıklamayı ayarlayın.</string>
     <string name="s_remote_sms_delete_confirm">Bu telefonun kablosuz hata ayıklamasıyla EZcall’a SMS kutusunu değiştirme izni verin. Geçerli mesajlaşma uygulaması seçili kalır.</string>
     <string name="s_remote_sms_delete_unavailable">Android SMS silme izni vermedi.</string>
-    <string name="s_connection_report_notice">Bu rapor, telefonunuz ve bağlantınız hakkında teknik bilgiler içerir. Telefon numaraları, kişiler, mesaj içerikleri veya arama sesi gibi özel bilgiler içermez. EZcall bu raporu yalnızca uygulamayı iyileştirmek için kullanır.</string>
+    <string name="s_connection_report_notice">Bu rapor, telefonunuz ve bağlantınız hakkında teknik bilgileri EZcall sunucusuna gönderir. Telefon numaraları, kişiler, mesaj içerikleri veya arama sesi gibi özel bilgiler içermez. EZcall bu raporu yalnızca uygulamayı iyileştirmek için kullanır.</string>
     <string name="s_connection_report_acknowledge">Anladım</string>
+    <string name="s_connection_report_sent">Bağlantı raporu gönderildi.</string>
+    <string name="s_connection_report_send_failed">Bağlantı raporu gönderilemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.</string>
 </resources>

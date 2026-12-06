@@ -4,6 +4,7 @@ const {createHash, createPrivateKey, randomUUID, sign} = require('node:crypto');
 const http = require('node:http');
 const http2 = require('node:http2');
 const {DatabaseSync} = require('node:sqlite');
+const {connectionReports} = require('./reports.cjs');
 
 const minute = 60_000;
 const day = 1440 * minute;
@@ -12,7 +13,7 @@ const routePattern = /^[a-f0-9]{64}$/;
 const tokenPattern = /^(?:[a-f0-9]{2}){16,256}$/;
 const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 
-function pushServer(database, deliver, clock = Date.now) {
+function pushServer(database, deliver, clock = Date.now, reportReadKeyHash) {
     database.exec(`
         CREATE TABLE IF NOT EXISTS routes (
           id TEXT PRIMARY KEY, token TEXT NOT NULL, expires INTEGER NOT NULL, generation TEXT);
@@ -40,12 +41,18 @@ function pushServer(database, deliver, clock = Date.now) {
     const countTokenRoutes = database.prepare('SELECT count(*) AS total FROM routes WHERE token = ?');
     const expireRoutes = database.prepare('DELETE FROM routes WHERE expires <= ?');
     const expireCalls = database.prepare('DELETE FROM calls WHERE sent < ?');
+    const reports = connectionReports(database, clock, reportReadKeyHash);
 
-    return http.createServer(async (req, res) => {
+    const server = http.createServer(async (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
         if (req.method === 'GET' && req.url === '/health') {
             res.writeHead(200).end('ok');
             return;
+        }
+        if (req.url === '/v1/reports' || req.url.startsWith('/v1/reports?')) {
+            if (!reports) return res.writeHead(503).end();
+            try { return await reports.handle(req, res, new URL(req.url, 'http://localhost')); }
+            catch { return res.writeHead(503).end(); }
         }
         if (!['/v1/device', '/v1/ring'].includes(req.url)) return res.writeHead(404).end();
         if (req.method !== 'POST') return res.writeHead(405).end();
@@ -113,6 +120,8 @@ function pushServer(database, deliver, clock = Date.now) {
         console.info(JSON.stringify({event: 'call-push', status: reply.status, reason: reply.reason}));
         return res.writeHead(reply.status === 200 ? 204 : 502).end();
     });
+    if (reports) server.once('close', reports.close);
+    return server;
 }
 
 function apnsSender(team, keyID, encodedKey) {
@@ -156,11 +165,11 @@ function apnsSender(team, keyID, encodedKey) {
 }
 
 if (require.main === module) {
-    const {APNS_TEAM, APNS_KEY_ID, APNS_KEY_BASE64, PORT, EZCALL_PUSH_DATABASE} = process.env;
+    const {APNS_TEAM, APNS_KEY_ID, APNS_KEY_BASE64, PORT, EZCALL_PUSH_DATABASE, EZCALL_REPORT_READ_KEY_SHA256} = process.env;
     if (!APNS_TEAM || !APNS_KEY_ID || !APNS_KEY_BASE64) throw new Error('Missing APNs configuration');
     process.umask(0o077);
     const database = new DatabaseSync(EZCALL_PUSH_DATABASE || 'push.sqlite');
-    const server = pushServer(database, apnsSender(APNS_TEAM, APNS_KEY_ID, APNS_KEY_BASE64));
+    const server = pushServer(database, apnsSender(APNS_TEAM, APNS_KEY_ID, APNS_KEY_BASE64), Date.now, EZCALL_REPORT_READ_KEY_SHA256);
     server.requestTimeout = 12_000;
     server.listen(Number(PORT || 3000), '0.0.0.0');
 }
