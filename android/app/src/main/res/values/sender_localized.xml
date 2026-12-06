@@ -194,7 +194,7 @@
     <string name="s_audio_mode_retry_normal">To keep the call in Normal when Android loses the audio route, choose %1$s.</string>
     <string name="s_audio_mode_help">Automatic reuses the last stable mode, starting in Normal if no mode is saved. If Android loses the audio route, it can try the other mode once. Normal keeps this phone’s microphone on and mutes or lowers its call volume during the relay. Changes apply from the next call.</string>
     <string name="s_audio_mode_help_label">About call audio modes</string>
-    <string name="s_audio_requires_android_13">Two-way call audio requires Android 13 or later and a compatible sending phone. On this phone you can still control calls from the receiver while the sound stays here.</string>
+    <string name="s_audio_requires_android_13">On this Android version, call audio stays on the Sender. You can continue setup and use call controls, texts and contacts. Relayed call audio requires Android 13 or later and a compatible Sender.</string>
     <string name="s_call_history">Call history</string>
     <string name="s_share_call_history">Share the last 100 Android calls with linked receivers.</string>
     <string name="s_relay_open_call_audio">Call audio controls</string>

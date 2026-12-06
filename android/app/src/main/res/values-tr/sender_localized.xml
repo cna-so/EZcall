@@ -188,7 +188,7 @@
     <string name="s_audio_mode_retry_normal">Ses yolu kaybolduğunda normal modda kalmak için «%1$s» seçeneğini seçin.</string>
     <string name="s_audio_mode_help">Otomatik mod son kararlı modu yeniden kullanır. Kayıtlı mod yoksa normal modda başlar. Android ses yolunu kaybederse diğer modu bir kez deneyebilir. Normal mod bu telefonun mikrofonunu açık bırakır ve arama sesini kapatır veya kısar. Değişiklik sonraki aramadan itibaren geçerlidir.</string>
     <string name="s_audio_mode_help_label">Arama sesi modları hakkında</string>
-    <string name="s_audio_requires_android_13">İki yönlü arama sesi aktarımı için Android 13 veya üzeri ve uyumlu bir gönderen telefon gerekir. Aramaları alıcı telefondan yönetebilirsiniz ve ses bu telefonda kalır.</string>
+    <string name="s_audio_requires_android_13">Bu Android sürümünde arama sesi gönderen telefonda kalır. Kuruluma devam edebilir ve arama denetimlerini, SMS’leri ve kişileri kullanabilirsiniz. Arama sesi aktarımı için Android 13 veya üzeri ve uyumlu bir gönderen telefon gerekir.</string>
     <string name="s_call_history">Arama geçmişi</string>
     <string name="s_share_call_history">Son 100 Android aramasını bağlı alıcılarla paylaşın.</string>
     <string name="s_relay_open_call_audio">Arama sesi denetimleri</string>

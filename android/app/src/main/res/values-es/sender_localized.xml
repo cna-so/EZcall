@@ -189,7 +189,7 @@
     <string name="s_audio_mode_retry_normal">Para conservar el modo normal si se pierde la ruta de audio, selecciona «%1$s».</string>
     <string name="s_audio_mode_help">El modo automático reutiliza el último modo estable y empieza en el modo normal si no hay ninguno guardado. Si Android pierde la ruta de audio, puede probar el otro modo una vez. El modo normal mantiene activo el micrófono de este teléfono y silencia o reduce el volumen de la llamada. El cambio se aplica desde la próxima llamada.</string>
     <string name="s_audio_mode_help_label">Información sobre los modos de audio de llamada</string>
-    <string name="s_audio_requires_android_13">El audio bidireccional requiere Android 13 o posterior y un teléfono emisor compatible. En este teléfono puedes controlar las llamadas desde el receptor mientras el audio permanece aquí.</string>
+    <string name="s_audio_requires_android_13">En esta versión de Android, el audio de las llamadas se queda en el teléfono emisor. Puedes continuar la configuración y usar los controles de llamadas, los mensajes y los contactos. La transmisión del audio requiere Android 13 o posterior y un emisor compatible.</string>
     <string name="s_call_history">Historial de llamadas</string>
     <string name="s_share_call_history">Comparte las últimas 100 llamadas de Android con los receptores vinculados.</string>
     <string name="s_relay_open_call_audio">Controles de audio de la llamada</string>
