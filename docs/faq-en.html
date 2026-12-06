@@ -181,7 +181,7 @@
           <details id="internet-required" data-keywords="offline no internet wifi vpn آفلاین بدون نت فیلترشکن">
             <summary>Do pairing and relay need internet, Wi-Fi or a VPN?</summary>
             <div class="faq-answer">
-              <p>Pairing, call controls and local sync work over Bluetooth. Wi-Fi can be used for some <a href="#audio-setup">audio setup methods</a> and the optional local audio path. Downloads and updates need internet. SIM calls and texts still depend on the Sender’s carrier service.</p>
+              <p>Pairing, call controls and local sync work over Bluetooth. Wi-Fi can be used for some <a href="#audio-setup">audio setup methods</a> and the optional local audio path. Downloads, updates and <a href="#server-use">the two EZcall server features</a> need internet. SIM calls and texts still depend on the Sender’s carrier service.</p>
               <a class="faq-link" href="#internet-required">Link to this answer</a>
             </div>
           </details>
@@ -579,6 +579,17 @@
             <div class="faq-answer">
               <p>On the local path, paired devices authenticate each other and use authenticated encryption to exchange data. Manage each category separately under Sender <strong>Sharing</strong>. The receiver retains a local copy of synced data. Pair only a trusted device and check notification preview settings. <a href="https://github.com/ehsatn/EZcall/blob/main/docs/security.md">EZcall security documentation</a></p>
               <a class="faq-link" href="#encryption">Link to this answer</a>
+            </div>
+          </details>
+          <details id="server-use" data-keywords="server cloud pushkit apns diagnostics report logs سرور پوش کیت اعلان گزارش لاگ">
+            <summary>What does EZcall use a server for?</summary>
+            <div class="faq-answer">
+              <ol>
+                <li>Wake a paired iPhone for an incoming call via Apple PushKit when the Bluetooth link is down.</li>
+                <li>Receive a technical connection report when you tap <strong>Send connection report</strong> in Android Sender. The report includes details such as phone model, Android version and connection status. EZcall uses it only to improve the app.</li>
+              </ol>
+              <p>Call audio, message contents and contacts travel directly between paired phones.</p>
+              <a class="faq-link" href="#server-use">Link to this answer</a>
             </div>
           </details>
           <details id="qr-safety" data-keywords="qr private key leak show send code کد محرمانه لو رفته کیو آر اسکرین شات">

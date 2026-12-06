@@ -8,7 +8,9 @@
 
 [<img src="docs/assets/readme/en-support.png" width="161" alt="Financial support">](https://ehsatn.github.io/EZcall/en.html#support) [<img src="docs/assets/readme/en-star.png" width="146" alt="Star ezcall on GitHub">](https://github.com/ehsatn/EZcall#start-of-content)
 
-With ezcall you can **make outgoing calls**, **answer incoming calls**, **send SMS** and **receive SMS** on the same iPhone or second Android phone, all using the Android Sender’s SIM. ezcall also syncs a copy of your Android contacts. The phones communicate over Bluetooth Low Energy. Linking and everyday use work without a server, account or Internet connection. Android runs a visible background relay that reconnects automatically after pairing. Support is optional and every relay feature is free.
+With ezcall you can **make outgoing calls**, **answer incoming calls**, **send SMS** and **receive SMS** on the same iPhone or second Android phone, all using the Android Sender’s SIM. ezcall also syncs a copy of your Android contacts. Pairing and local relay work over Bluetooth Low Energy without an account or internet access. Android runs a visible background relay that reconnects automatically after pairing. Support is optional and every relay feature is free.
+
+The EZcall server is used only to wake a paired iPhone for an incoming call via Apple PushKit and to receive technical connection reports you choose to send from Android Sender. Call audio, texts and contacts travel directly between your devices.
 
 [download-sender]: https://github.com/ehsatn/EZcall/releases/download/android-0.1.64-0.1.43/ezcall-sender-0.1.64-release.apk
 [download-receiver]: https://github.com/ehsatn/EZcall/releases/download/android-0.1.64-0.1.43/ezcall-receiver-0.1.43-release.apk
@@ -53,7 +55,7 @@ Google Play reviews access to SMS and call logs. Its published exceptions includ
 
 Android shows optional wallet addresses and a feedback link under **Support ezcall**. The iPhone app offers a review link for the public App Store release or a feedback link for the beta. [iOS review configuration](ios/README.md#reviews)
 
-iOS background delivery is subject to system Bluetooth restoration limits. After explicitly force-quitting ezcall on iPhone, reopen it to resume background delivery. When a relay is offline, recent SMS can be recovered with a sync. An incoming-call alert requires a connection while the call is ringing. [Apple restoration behavior](https://developer.apple.com/library/archive/qa/qa1962/_index.html)
+iOS background delivery is subject to system Bluetooth restoration limits. After explicitly force-quitting ezcall on iPhone, reopen it to resume background delivery. When a relay is offline, recent SMS can be recovered with a sync. If the Bluetooth connection drops, PushKit can wake the paired iPhone over the internet for an incoming call. [Apple restoration behavior](https://developer.apple.com/library/archive/qa/qa1962/_index.html)
 
 ## Build and contribute
 
