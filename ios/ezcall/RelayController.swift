@@ -3925,15 +3925,16 @@ extension RelayController: @preconcurrency CBCentralManagerDelegate, @preconcurr
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral candidate: CBPeripheral, error: Error?) {
-        handleDisconnect(candidate, using: central, isReconnecting: false)
+        handleDisconnect(candidate, using: central, isReconnecting: false, error: error)
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral candidate: CBPeripheral,
                         timestamp: CFAbsoluteTime, isReconnecting: Bool, error: Error?) {
-        handleDisconnect(candidate, using: central, isReconnecting: isReconnecting)
+        handleDisconnect(candidate, using: central, isReconnecting: isReconnecting, error: error)
     }
 
-    private func handleDisconnect(_ candidate: CBPeripheral, using central: CBCentralManager, isReconnecting: Bool) {
+    private func handleDisconnect(_ candidate: CBPeripheral, using central: CBCentralManager, isReconnecting: Bool,
+                                  error: Error?) {
         guard candidate === peripheral else {
             if candidate.identifier == pairing?.peripheralID { tryConnect() }
             return
